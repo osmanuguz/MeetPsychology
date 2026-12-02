@@ -43,13 +43,13 @@ export default function AdminPanel() {
     sinav_bekliyor: "Sınav Bekliyor",
     onay_bekliyor: "Onay Bekliyor",
     aktif: "Onaylı (Aktif)",
-    reddedildi: "Reddedildi",
+    reddedildi: "Baraj Altı / Reddedildi",
   };
 
   return (
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
-        <h3>Admin Paneli — Uzman Başvuruları</h3>
+        <h3>Admin Paneli — Uzman Başvuruları (85+ Otomatik Onay)</h3>
         <button onClick={uzmanlariGetir} style={{ padding: "8px 14px", cursor: "pointer" }}>
           Listeyi Yenile
         </button>
@@ -91,7 +91,7 @@ export default function AdminPanel() {
                       onClick={() => durumGuncelle(u.id, "aktif")}
                       style={{ padding: "6px 10px", cursor: "pointer", background: "#2e7d32", color: "#fff", border: "none", borderRadius: "4px" }}
                     >
-                      Onayla
+                      Manuel Onayla
                     </button>
                   )}
                   {u.status !== "reddedildi" && (
@@ -99,7 +99,7 @@ export default function AdminPanel() {
                       onClick={() => durumGuncelle(u.id, "reddedildi")}
                       style={{ padding: "6px 10px", cursor: "pointer", background: "#c62828", color: "#fff", border: "none", borderRadius: "4px" }}
                     >
-                      Reddet
+                      Askıya Al / Reddet
                     </button>
                   )}
                   {u.status !== "sinav_bekliyor" && (
@@ -107,7 +107,7 @@ export default function AdminPanel() {
                       onClick={() => durumGuncelle(u.id, "sinav_bekliyor")}
                       style={{ padding: "6px 10px", cursor: "pointer" }}
                     >
-                      Sınavı Sıfırla
+                      Sınav Hakkı Tanı
                     </button>
                   )}
                 </td>

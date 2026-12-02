@@ -4,7 +4,8 @@ import { db } from "../firebase";
 import { useAuth } from "../context/AuthContext";
 import { examQuestions } from "../data/examQuestions";
 
-const SINAV_SURESI_SANIYE = 300; // 5 dakika
+const SINAV_SURESI_SANIYE = 900; // 15 dakika (20 soru)
+const GECME_NOTU = 85;
 
 export default function ExamPage() {
   const { user, refreshUserData } = useAuth();
@@ -28,13 +29,14 @@ export default function ExamPage() {
       });
 
       const puan = Math.round((dogruSayisi / examQuestions.length) * 100);
+      const yeniDurum = puan >= GECME_NOTU ? "aktif" : "reddedildi";
 
       await updateDoc(doc(db, "users", user.uid), {
         sinavPuani: puan,
         dogruSayisi,
         toplamSoru: examQuestions.length,
         sinavTamamlanmaTarihi: new Date().toISOString(),
-        status: "onay_bekliyor",
+        status: yeniDurum,
       });
 
       await refreshUserData();
@@ -70,14 +72,14 @@ export default function ExamPage() {
       <div style={{ maxWidth: "600px", border: "1px solid #ddd", borderRadius: "8px", padding: "24px" }}>
         <h3>Uzman Yeterlilik Sınavı</h3>
         <p style={{ lineHeight: "1.6", fontSize: "14px" }}>
-          MeetPsychology platformunda danışan kabul edebilmek için mesleki etik, KVKK ve temel klinik yaklaşımları
-          ölçen yeterlilik sınavını tamamlamanız gerekmektedir.
+          MeetPsychology platformunda danışan kabul edebilmek ve randevu alabilmek için mesleki etik, KVKK ve temel
+          klinik yaklaşımları ölçen yeterlilik sınavını geçmeniz gerekmektedir.
         </p>
         <ul style={{ fontSize: "14px", lineHeight: "1.8" }}>
-          <li>Toplam Soru: <strong>{examQuestions.length}</strong></li>
-          <li>Süre: <strong>5 Dakika</strong></li>
-          <li>Süre dolduğunda cevaplarınız otomatik olarak gönderilir.</li>
-          <li>Sınav sonrasında başvurunuz yönetici onayına düşer.</li>
+          <li>Toplam Soru: <strong>{examQuestions.length}</strong> (Her soru 5 puan)</li>
+          <li>Süre: <strong>15 Dakika</strong></li>
+          <li>Geçme Barajı: <strong>{GECME_NOTU} / 100</strong> (En az 17 doğru)</li>
+          <li><strong>85 ve üzeri</strong> puan aldığınızda hesabınız otomatik olarak aktif edilir.</li>
         </ul>
         <button
           onClick={() => setBasladi(true)}
@@ -89,15 +91,17 @@ export default function ExamPage() {
     );
   }
 
+  const cevaplananSayisi = Object.keys(cevaplar).length;
+
   return (
-    <div style={{ maxWidth: "700px" }}>
+    <div style={{ maxWidth: "740px" }}>
       <div style={{
         display: "flex", justifyContent: "space-between", alignItems: "center",
         padding: "12px 16px", background: "#f5f5f5", borderRadius: "8px", marginBottom: "20px",
-        position: "sticky", top: "10px"
+        position: "sticky", top: "10px", border: "1px solid #ddd"
       }}>
-        <strong>Yeterlilik Sınavı</strong>
-        <span style={{ color: kalanSure <= 60 ? "crimson" : "#222", fontWeight: "bold", fontSize: "16px" }}>
+        <strong>Yeterlilik Sınavı ({cevaplananSayisi}/{examQuestions.length} cevaplandı)</strong>
+        <span style={{ color: kalanSure <= 120 ? "crimson" : "#222", fontWeight: "bold", fontSize: "16px" }}>
           Kalan Süre: {sureFormatla(kalanSure)}
         </span>
       </div>
@@ -130,7 +134,7 @@ export default function ExamPage() {
         disabled={gonderiliyor}
         style={{ padding: "12px 24px", cursor: "pointer", fontWeight: "bold" }}
       >
-        {gonderiliyor ? "Kaydediliyor..." : "Sınavı Bitir ve Gönder"}
+        {gonderiliyor ? "Değerlendiriliyor..." : "Sınavı Bitir ve Sonucu Gör"}
       </button>
     </div>
   );

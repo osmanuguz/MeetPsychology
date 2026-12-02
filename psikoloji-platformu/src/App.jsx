@@ -2,7 +2,8 @@ import { AuthProvider, useAuth } from "./context/AuthContext";
 import AuthPage from "./pages/AuthPage";
 import ExamPage from "./pages/ExamPage";
 import AdminPanel from "./pages/AdminPanel";
-import MediaPermissionCheck from "./components/MediaPermissionCheck";
+import ClientDashboard from "./pages/ClientDashboard";
+import ExpertDashboard from "./pages/ExpertDashboard";
 
 function AnaYonlendirici() {
   const { user, userData, logout } = useAuth();
@@ -22,13 +23,7 @@ function AnaYonlendirici() {
 
       {userData.role === "admin" && <AdminPanel />}
 
-      {userData.role === "danisan" && (
-        <div>
-          <h3>Danışan Paneli</h3>
-          <p>Onaylı uzmanlar ve randevular Faz 3'te buraya eklenecek.</p>
-          <MediaPermissionCheck />
-        </div>
-      )}
+      {userData.role === "danisan" && <ClientDashboard />}
 
       {userData.role === "uzman" && userData.status === "sinav_bekliyor" && (
         <ExamPage />
@@ -37,28 +32,25 @@ function AnaYonlendirici() {
       {userData.role === "uzman" && userData.status === "onay_bekliyor" && (
         <div style={{ border: "1px solid #ddd", borderRadius: "8px", padding: "20px", maxWidth: "560px" }}>
           <h3>Başvurunuz İnceleniyor</h3>
-          <p>Yeterlilik sınavını tamamladınız. Sınav puanınız: <strong>{userData.sinavPuani} / 100</strong></p>
-          <p style={{ fontSize: "14px", color: "#555" }}>
-            Yönetici onayından sonra uzman paneliniz otomatik olarak açılacaktır.
-          </p>
+          <p>Sınav puanınız: <strong>{userData.sinavPuani} / 100</strong></p>
         </div>
       )}
 
       {userData.role === "uzman" && userData.status === "reddedildi" && (
         <div style={{ border: "1px solid #f5c6cb", background: "#fff5f5", borderRadius: "8px", padding: "20px", maxWidth: "560px" }}>
-          <h3 style={{ color: "crimson" }}>Başvurunuz Onaylanmadı</h3>
+          <h3 style={{ color: "crimson" }}>Yeterlilik Barajı Geçilemedi</h3>
           <p style={{ fontSize: "14px" }}>
-            Uzmanlık başvurunuz şu an için onaylanmamıştır. Detaylı bilgi için platform yönetimiyle iletişime geçebilirsiniz.
+            Sınav puanınız: <strong>{userData.sinavPuani ?? 0} / 100</strong>. Platformda uzman olarak aktif
+            olabilmek için en az <strong>85 / 100</strong> puan almanız gerekmektedir.
+          </p>
+          <p style={{ fontSize: "13px", color: "#555" }}>
+            Tekrar sınav hakkı için platform yöneticisiyle iletişime geçebilirsiniz.
           </p>
         </div>
       )}
 
       {userData.role === "uzman" && userData.status === "aktif" && (
-        <div>
-          <h3>Uzman Paneli (Onaylı)</h3>
-          <p>Profiliniz aktif. Danışan randevuları ve seans odası Faz 3'te buraya eklenecek.</p>
-          <MediaPermissionCheck />
-        </div>
+        <ExpertDashboard />
       )}
     </div>
   );

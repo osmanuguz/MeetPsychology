@@ -48,7 +48,7 @@ export default function MediaPermissionCheck() {
 
   return (
     <div style={{ border: "1px solid #ddd", borderRadius: "8px", padding: "16px", maxWidth: "460px", marginTop: "20px" }}>
-      <h4>Kamera ve Mikrofon Kontrolü</h4>
+      <h4 style={{ marginTop: 0 }}>Kamera ve Mikrofon Kontrolü</h4>
       <p style={{ fontSize: "13px", color: "#555" }}>
         Online görüntülü seanslara katılabilmek için tarayıcıdan kamera ve mikrofon izni vermeniz gerekir.
       </p>
