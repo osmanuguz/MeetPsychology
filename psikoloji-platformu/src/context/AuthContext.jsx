@@ -21,6 +21,15 @@ export function AuthProvider({ children }) {
   const [userData, setUserData] = useState(null);
   const [loading, setLoading] = useState(true);
 
+  async function refreshUserData(uidParam) {
+    const targetUid = uidParam || auth.currentUser?.uid;
+    if (!targetUid) return;
+    const docSnap = await getDoc(doc(db, "users", targetUid));
+    if (docSnap.exists()) {
+      setUserData(docSnap.data());
+    }
+  }
+
   async function register(email, password, adSoyad, role, uzmanlik = "") {
     const res = await createUserWithEmailAndPassword(auth, email, password);
     const simdi = new Date().toISOString();
@@ -85,10 +94,7 @@ export function AuthProvider({ children }) {
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       setUser(currentUser);
       if (currentUser) {
-        const docSnap = await getDoc(doc(db, "users", currentUser.uid));
-        if (docSnap.exists()) {
-          setUserData(docSnap.data());
-        }
+        await refreshUserData(currentUser.uid);
       } else {
         setUserData(null);
       }
@@ -98,7 +104,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, userData, register, login, loginWithGoogle, logout }}>
+    <AuthContext.Provider value={{ user, userData, register, login, loginWithGoogle, logout, refreshUserData }}>
       {!loading && children}
     </AuthContext.Provider>
   );
