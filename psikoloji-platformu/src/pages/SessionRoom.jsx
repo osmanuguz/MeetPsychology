@@ -272,7 +272,7 @@ export default function SessionRoom({ randevu, kapat }) {
               ref={remoteVideoRef}
               autoPlay
               playsInline
-              style={{ width: "100%", height: "100%", objectFit: "cover" }}
+              style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "center top" }}
             />
             {cagriDurumu !== "bagli" && (
               <div style={{
@@ -293,8 +293,18 @@ export default function SessionRoom({ randevu, kapat }) {
               playsInline
               muted
               style={{
-                position: "absolute", bottom: "14px", right: "14px", width: "165px", height: "102px",
-                objectFit: "cover", borderRadius: "10px", border: "2px solid rgba(255,255,255,0.85)", background: "#241b1e"
+                position: "absolute",
+                bottom: "10px",
+                right: "10px",
+                width: "clamp(104px, 28vw, 165px)",
+                aspectRatio: "16 / 10",
+                height: "auto",
+                objectFit: "cover",
+                objectPosition: "center top",
+                borderRadius: "10px",
+                border: "2px solid rgba(255,255,255,0.85)",
+                background: "#241b1e",
+                transform: "scaleX(-1)",
               }}
             />
           </div>
