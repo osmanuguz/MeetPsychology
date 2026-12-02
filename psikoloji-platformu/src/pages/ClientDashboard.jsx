@@ -216,6 +216,7 @@ export default function ClientDashboard() {
                   <th>Uzman</th>
                   <th>Tarih / Saat</th>
                   <th>Not</th>
+                  <th>Uzman Notu</th>
                   <th>Durum</th>
                   <th>Seans</th>
                 </tr>
@@ -226,6 +227,7 @@ export default function ClientDashboard() {
                     <td style={{ fontWeight: 700 }}>{r.uzmanAdi}</td>
                     <td>{r.tarih} — {r.saat}</td>
                     <td>{r.not || "-"}</td>
+                    <td style={{ maxWidth: "240px", fontSize: "13px" }}>{r.uzmanNotu || "-"}</td>
                     <td>
                       <span className={`status-pill status-${r.status}`}>
                         {durumEtiketi[r.status] || r.status}

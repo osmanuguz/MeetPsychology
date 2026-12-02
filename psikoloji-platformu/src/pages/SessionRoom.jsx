@@ -39,6 +39,11 @@ export default function SessionRoom({ randevu, kapat }) {
   const [kameraAcik, setKameraAcik] = useState(true);
   const [mikrofonAcik, setMikrofonAcik] = useState(true);
   const [hata, setHata] = useState("");
+  const [bilgi, setBilgi] = useState("");
+
+  const [notModalAcik, setNotModalAcik] = useState(false);
+  const [uzmanNotu, setUzmanNotu] = useState(randevu.uzmanNotu || "");
+  const [notKaydediliyor, setNotKaydediliyor] = useState(false);
 
   const [mesajlar, setMesajlar] = useState([]);
   const [yeniMesaj, setYeniMesaj] = useState("");
@@ -128,6 +133,8 @@ export default function SessionRoom({ randevu, kapat }) {
 
   async function seansiBaslat() {
     setHata("");
+    setBilgi("");
+    setNotModalAcik(false);
     setSeansSonlandi(false);
     setCagriDurumu("baglaniyor");
     try {
@@ -183,6 +190,7 @@ export default function SessionRoom({ randevu, kapat }) {
 
   async function seansaKatil() {
     setHata("");
+    setBilgi("");
     setCagriDurumu("baglaniyor");
     try {
       const callDoc = doc(db, "appointments", randevu.id, "webrtc", "signal");
@@ -252,6 +260,9 @@ export default function SessionRoom({ randevu, kapat }) {
     yerelMedyayiKapat();
     setSeansSonlandi(true);
     setSonlandiranKisi(userData.adSoyad);
+    if (isUzman) {
+      setNotModalAcik(true);
+    }
     try {
       const callDoc = doc(db, "appointments", randevu.id, "webrtc", "signal");
       await setDoc(
@@ -266,6 +277,29 @@ export default function SessionRoom({ randevu, kapat }) {
       );
     } catch (err) {
       setHata("Seans durumu güncellenemedi: " + err.message);
+    }
+  }
+
+  async function notuKaydet(e) {
+    e.preventDefault();
+    if (!uzmanNotu.trim()) {
+      setNotModalAcik(false);
+      return;
+    }
+    setNotKaydediliyor(true);
+    setHata("");
+    try {
+      await updateDoc(doc(db, "appointments", randevu.id), {
+        uzmanNotu: uzmanNotu.trim(),
+        uzmanNotuEkleyenId: user.uid,
+        uzmanNotuTarihi: serverTimestamp(),
+      });
+      setNotModalAcik(false);
+      setBilgi("Danışan notu kaydedildi.");
+    } catch (err) {
+      setHata("Not kaydedilemedi: " + err.message);
+    } finally {
+      setNotKaydediliyor(false);
     }
   }
 
@@ -313,7 +347,40 @@ export default function SessionRoom({ randevu, kapat }) {
         </div>
       )}
 
+      {bilgi && <div className="alert-success">{bilgi}</div>}
       {hata && <div className="alert-error">{hata}</div>}
+
+      {isUzman && notModalAcik && (
+        <section className="card" style={{ marginBottom: "18px", borderColor: "var(--primary)" }}>
+          <h4 style={{ margin: "0 0 6px", fontSize: "16px", fontWeight: 700, color: "var(--primary)" }}>
+            Görüşme Sonu Notu — {randevu.danisanAdi}
+          </h4>
+          <p style={{ margin: "0 0 12px", fontSize: "13px", color: "var(--text-muted)" }}>
+            İsterseniz danışan için seans notu bırakabilir veya iptal edebilirsiniz.
+          </p>
+          <form onSubmit={notuKaydet} style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+            <textarea
+              rows={3}
+              className="textarea-field"
+              placeholder="Seans özeti, öneriler veya takip notu..."
+              value={uzmanNotu}
+              onChange={(e) => setUzmanNotu(e.target.value)}
+            />
+            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+              <button type="submit" disabled={notKaydediliyor} className="btn btn-primary">
+                {notKaydediliyor ? "Kaydediliyor..." : "Notu Kaydet"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setNotModalAcik(false)}
+                className="btn btn-secondary"
+              >
+                İptal
+              </button>
+            </div>
+          </form>
+        </section>
+      )}
 
       <div className="session-grid">
         <div className="card" style={{ background: "#171113", color: "#fff", borderColor: "#2c1f24" }}>
@@ -364,9 +431,16 @@ export default function SessionRoom({ randevu, kapat }) {
           <div style={{ display: "flex", gap: "10px", marginTop: "16px", flexWrap: "wrap" }}>
             {cagriDurumu === "hazir" ? (
               isUzman ? (
-                <button onClick={seansiBaslat} className="btn btn-success">
-                  {seansSonlandi ? "Yeni Seans Başlat" : "Seansı Başlat (Odayı Aç)"}
-                </button>
+                <>
+                  <button onClick={seansiBaslat} className="btn btn-success">
+                    {seansSonlandi ? "Yeni Seans Başlat" : "Seansı Başlat (Odayı Aç)"}
+                  </button>
+                  {seansSonlandi && !notModalAcik && (
+                    <button onClick={() => setNotModalAcik(true)} className="btn btn-secondary">
+                      Not Bırak
+                    </button>
+                  )}
+                </>
               ) : (
                 <button onClick={seansaKatil} className="btn btn-light" disabled={seansSonlandi}>
                   Seansa Katıl

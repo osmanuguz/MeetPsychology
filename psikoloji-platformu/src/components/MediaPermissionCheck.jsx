@@ -73,7 +73,14 @@ export default function MediaPermissionCheck() {
             autoPlay
             playsInline
             muted
-            style={{ width: "100%", borderRadius: "10px", background: "#120c0e", objectFit: "cover", objectPosition: "center top", transform: "scaleX(-1)" }}
+            style={{
+              width: "100%",
+              borderRadius: "10px",
+              background: "#120c0e",
+              objectFit: "cover",
+              objectPosition: "center top",
+              transform: "scaleX(-1)",
+            }}
           />
         </div>
       )}
