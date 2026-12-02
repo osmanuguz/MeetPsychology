@@ -11,6 +11,7 @@ import {
   orderBy,
   deleteDoc,
   getDocs,
+  serverTimestamp,
 } from "firebase/firestore";
 import { db } from "../firebase";
 import { useAuth } from "../context/AuthContext";
@@ -33,6 +34,8 @@ export default function SessionRoom({ randevu, kapat }) {
   const unsubRef = useRef([]);
 
   const [cagriDurumu, setCagriDurumu] = useState("hazir");
+  const [seansSonlandi, setSeansSonlandi] = useState(false);
+  const [sonlandiranKisi, setSonlandiranKisi] = useState("");
   const [kameraAcik, setKameraAcik] = useState(true);
   const [mikrofonAcik, setMikrofonAcik] = useState(true);
   const [hata, setHata] = useState("");
@@ -54,14 +57,31 @@ export default function SessionRoom({ randevu, kapat }) {
   }, [randevu.id]);
 
   useEffect(() => {
+    const callDoc = doc(db, "appointments", randevu.id, "webrtc", "signal");
+    const unsubRoom = onSnapshot(callDoc, (snap) => {
+      if (!snap.exists()) return;
+      const data = snap.data();
+      if (data.status === "ended") {
+        setSeansSonlandi(true);
+        setSonlandiranKisi(data.endedByName || "Bir taraf");
+        yerelMedyayiKapat();
+      } else if (data.status === "active") {
+        setSeansSonlandi(false);
+        setSonlandiranKisi("");
+      }
+    });
+    return () => unsubRoom();
+  }, [randevu.id]);
+
+  useEffect(() => {
     return () => {
-      cagriyiTemizle();
+      yerelMedyayiKapat();
     };
   }, []);
 
   async function mesajGonder(e) {
     e.preventDefault();
-    if (!yeniMesaj.trim()) return;
+    if (!yeniMesaj.trim() || seansSonlandi) return;
     const metin = yeniMesaj.trim();
     setYeniMesaj("");
     try {
@@ -70,7 +90,7 @@ export default function SessionRoom({ randevu, kapat }) {
         senderName: userData.adSoyad,
         senderRole: userData.role,
         text: metin,
-        createdAt: new Date().toISOString(),
+        createdAt: serverTimestamp(),
       });
     } catch (err) {
       setHata("Mesaj gönderilemedi: " + err.message);
@@ -108,6 +128,7 @@ export default function SessionRoom({ randevu, kapat }) {
 
   async function seansiBaslat() {
     setHata("");
+    setSeansSonlandi(false);
     setCagriDurumu("baglaniyor");
     try {
       const pc = await medyaHazirla();
@@ -130,8 +151,10 @@ export default function SessionRoom({ randevu, kapat }) {
       await pc.setLocalDescription(offerDescription);
 
       await setDoc(callDoc, {
+        status: "active",
+        endedByName: "",
         offer: { sdp: offerDescription.sdp, type: offerDescription.type },
-        updatedAt: new Date().toISOString(),
+        updatedAt: serverTimestamp(),
       });
 
       const unsubCall = onSnapshot(callDoc, (snapshot) => {
@@ -165,8 +188,8 @@ export default function SessionRoom({ randevu, kapat }) {
       const callDoc = doc(db, "appointments", randevu.id, "webrtc", "signal");
       const callSnap = await getDoc(callDoc);
 
-      if (!callSnap.exists() || !callSnap.data().offer) {
-        setHata("Uzman henüz görüntülü seansı başlatmadı. Lütfen birkaç saniye sonra tekrar deneyin.");
+      if (!callSnap.exists() || !callSnap.data().offer || callSnap.data().status === "ended") {
+        setHata("Uzman henüz aktif bir görüntülü seans başlatmadı. Lütfen birkaç saniye sonra tekrar deneyin.");
         setCagriDurumu("hazir");
         return;
       }
@@ -207,7 +230,7 @@ export default function SessionRoom({ randevu, kapat }) {
     }
   }
 
-  function cagriyiTemizle() {
+  function yerelMedyayiKapat() {
     unsubRef.current.forEach((u) => u && u());
     unsubRef.current = [];
     if (pcRef.current) {
@@ -223,6 +246,27 @@ export default function SessionRoom({ randevu, kapat }) {
     setCagriDurumu("hazir");
     setKameraAcik(true);
     setMikrofonAcik(true);
+  }
+
+  async function gorusmeyiBitir() {
+    yerelMedyayiKapat();
+    setSeansSonlandi(true);
+    setSonlandiranKisi(userData.adSoyad);
+    try {
+      const callDoc = doc(db, "appointments", randevu.id, "webrtc", "signal");
+      await setDoc(
+        callDoc,
+        {
+          status: "ended",
+          endedById: user.uid,
+          endedByName: userData.adSoyad,
+          endedAt: serverTimestamp(),
+        },
+        { merge: true }
+      );
+    } catch (err) {
+      setHata("Seans durumu güncellenemedi: " + err.message);
+    }
   }
 
   function kameraDegistir() {
@@ -254,7 +298,7 @@ export default function SessionRoom({ randevu, kapat }) {
         </div>
         <button
           onClick={() => {
-            cagriyiTemizle();
+            yerelMedyayiKapat();
             kapat();
           }}
           className="btn btn-secondary"
@@ -262,6 +306,12 @@ export default function SessionRoom({ randevu, kapat }) {
           Panele Dön
         </button>
       </div>
+
+      {seansSonlandi && (
+        <div className="alert-error" style={{ borderWidth: "1.5px" }}>
+          <strong>Sohbet ve görüşme sonlandırıldı.</strong> ({sonlandiranKisi} tarafından kapatıldı.)
+        </div>
+      )}
 
       {hata && <div className="alert-error">{hata}</div>}
 
@@ -277,13 +327,15 @@ export default function SessionRoom({ randevu, kapat }) {
             {cagriDurumu !== "bagli" && (
               <div style={{
                 position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center",
-                background: "rgba(11, 8, 9, 0.65)", fontSize: "14.5px", textAlign: "center", padding: "20px", lineHeight: "1.6"
+                background: "rgba(11, 8, 9, 0.72)", fontSize: "14.5px", textAlign: "center", padding: "20px", lineHeight: "1.6"
               }}>
-                {cagriDurumu === "hazir"
-                  ? isUzman
-                    ? "Görüntülü görüşmeyi başlatmak için aşağıdaki 'Seansı Başlat' butonuna basın."
-                    : "Uzman seansı başlattığında 'Seansa Katıl' butonuna basın."
-                  : "Karşı tarafın bağlanması bekleniyor..."}
+                {seansSonlandi
+                  ? "Sohbet sonlandırıldı."
+                  : cagriDurumu === "hazir"
+                    ? isUzman
+                      ? "Görüntülü görüşmeyi başlatmak için aşağıdaki 'Seansı Başlat' butonuna basın."
+                      : "Uzman seansı başlattığında 'Seansa Katıl' butonuna basın."
+                    : "Karşı tarafın bağlanması bekleniyor..."}
               </div>
             )}
 
@@ -313,10 +365,10 @@ export default function SessionRoom({ randevu, kapat }) {
             {cagriDurumu === "hazir" ? (
               isUzman ? (
                 <button onClick={seansiBaslat} className="btn btn-success">
-                  Seansı Başlat (Odayı Aç)
+                  {seansSonlandi ? "Yeni Seans Başlat" : "Seansı Başlat (Odayı Aç)"}
                 </button>
               ) : (
-                <button onClick={seansaKatil} className="btn btn-light">
+                <button onClick={seansaKatil} className="btn btn-light" disabled={seansSonlandi}>
                   Seansa Katıl
                 </button>
               )
@@ -328,7 +380,7 @@ export default function SessionRoom({ randevu, kapat }) {
                 <button onClick={kameraDegistir} className="btn btn-secondary">
                   {kameraAcik ? "Kamerayı Kapat" : "Kamerayı Aç"}
                 </button>
-                <button onClick={cagriyiTemizle} className="btn btn-danger">
+                <button onClick={gorusmeyiBitir} className="btn btn-danger">
                   Görüşmeyi Bitir
                 </button>
               </>
@@ -371,6 +423,19 @@ export default function SessionRoom({ randevu, kapat }) {
                 );
               })
             )}
+            {seansSonlandi && (
+              <div style={{
+                textAlign: "center",
+                fontSize: "12px",
+                fontWeight: 700,
+                color: "var(--danger-text)",
+                background: "var(--danger-bg)",
+                padding: "8px 12px",
+                borderRadius: "8px",
+              }}>
+                Sohbet sonlandırıldı.
+              </div>
+            )}
             <div ref={mesajSonuRef} />
           </div>
 
@@ -378,11 +443,12 @@ export default function SessionRoom({ randevu, kapat }) {
             <input
               type="text"
               className="input-field"
-              placeholder="Mesaj yazın..."
+              placeholder={seansSonlandi ? "Sohbet sonlandırıldı" : "Mesaj yazın..."}
               value={yeniMesaj}
               onChange={(e) => setYeniMesaj(e.target.value)}
+              disabled={seansSonlandi}
             />
-            <button type="submit" className="btn btn-primary">
+            <button type="submit" className="btn btn-primary" disabled={seansSonlandi}>
               Gönder
             </button>
           </form>
