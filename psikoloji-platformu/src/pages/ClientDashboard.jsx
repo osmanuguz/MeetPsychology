@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { collection, query, where, getDocs, addDoc } from "firebase/firestore";
+import { collection, query, where, getDocs, addDoc, onSnapshot } from "firebase/firestore";
 import { db } from "../firebase";
 import { useAuth } from "../context/AuthContext";
 import MediaPermissionCheck from "../components/MediaPermissionCheck";
@@ -19,7 +19,7 @@ export default function ClientDashboard() {
   const [mesaj, setMesaj] = useState("");
   const [hata, setHata] = useState("");
 
-  async function verileriYukle() {
+  async function uzmanlariYukle() {
     try {
       const uzmanQ = query(
         collection(db, "users"),
@@ -28,26 +28,36 @@ export default function ClientDashboard() {
       );
       const uzmanSnap = await getDocs(uzmanQ);
       setUzmanlar(uzmanSnap.docs.map((d) => ({ id: d.id, ...d.data() })));
-
-      const randevuQ = query(
-        collection(db, "appointments"),
-        where("danisanId", "==", user.uid)
-      );
-      const randevuSnap = await getDocs(randevuQ);
-      const liste = randevuSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
-      liste.sort((a, b) => (b.olusturulmaTarihi || "").localeCompare(a.olusturulmaTarihi || ""));
-      setRandevular(liste);
     } catch (err) {
-      setHata("Veriler yüklenemedi: " + err.message);
+      setHata("Uzmanlar yüklenemedi: " + err.message);
     }
   }
 
   useEffect(() => {
-    verileriYukle();
-  }, []);
+    uzmanlariYukle();
+
+    const randevuQ = query(
+      collection(db, "appointments"),
+      where("danisanId", "==", user.uid)
+    );
+    const unsub = onSnapshot(
+      randevuQ,
+      (randevuSnap) => {
+        const liste = randevuSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        liste.sort((a, b) => (b.olusturulmaTarihi || "").localeCompare(a.olusturulmaTarihi || ""));
+        setRandevular(liste);
+      },
+      (err) => {
+        setHata("Randevular yüklenemedi: " + err.message);
+      }
+    );
+
+    return () => unsub();
+  }, [user.uid]);
 
   if (aktifSeans) {
-    return <SessionRoom randevu={aktifSeans} kapat={() => setAktifSeans(null)} />;
+    const guncelSeans = randevular.find((item) => item.id === aktifSeans.id) || aktifSeans;
+    return <SessionRoom randevu={guncelSeans} kapat={() => setAktifSeans(null)} />;
   }
 
   if (aiAcik) {
@@ -74,6 +84,8 @@ export default function ClientDashboard() {
         tarih,
         saat,
         not: notMetni.trim(),
+        uzmanNotu: "",
+        danisanNotu: "",
         status: "bekliyor",
         olusturulmaTarihi: new Date().toISOString(),
       });
@@ -83,7 +95,6 @@ export default function ClientDashboard() {
       setTarih("");
       setSaat("");
       setNotMetni("");
-      await verileriYukle();
     } catch (err) {
       setHata("Randevu oluşturulamadı: " + err.message);
     }
@@ -200,7 +211,7 @@ export default function ClientDashboard() {
       <section style={{ marginTop: "28px" }}>
         <div className="section-header">
           <h4 className="section-title">Randevularım</h4>
-          <button onClick={verileriYukle} className="btn btn-secondary btn-sm">
+          <button onClick={uzmanlariYukle} className="btn btn-secondary btn-sm">
             Yenile
           </button>
         </div>
@@ -217,6 +228,7 @@ export default function ClientDashboard() {
                   <th>Tarih / Saat</th>
                   <th>Not</th>
                   <th>Uzman Notu</th>
+                  <th>Kişisel Notum</th>
                   <th>Durum</th>
                   <th>Seans</th>
                 </tr>
@@ -228,6 +240,7 @@ export default function ClientDashboard() {
                     <td>{r.tarih} — {r.saat}</td>
                     <td>{r.not || "-"}</td>
                     <td style={{ maxWidth: "240px", fontSize: "13px" }}>{r.uzmanNotu || "-"}</td>
+                    <td style={{ maxWidth: "240px", fontSize: "13px" }}>{r.danisanNotu || "-"}</td>
                     <td>
                       <span className={`status-pill status-${r.status}`}>
                         {durumEtiketi[r.status] || r.status}

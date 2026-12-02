@@ -41,14 +41,20 @@ export default function SessionRoom({ randevu, kapat }) {
   const [hata, setHata] = useState("");
   const [bilgi, setBilgi] = useState("");
 
-  const [notModalAcik, setNotModalAcik] = useState(false);
-  const [uzmanNotu, setUzmanNotu] = useState(randevu.uzmanNotu || "");
+  // Her hastaya/danışana özel kalıcı notlar (uzman notu + danışan notu)
+  const patientNoteDocId = `${randevu.uzmanId}_${randevu.danisanId}`;
+  const [uzmanHastayaNot, setUzmanHastayaNot] = useState(randevu.uzmanNotu || "");
+  const [danisanKendiNotu, setDanisanKendiNotu] = useState(randevu.danisanNotu || "");
   const [notKaydediliyor, setNotKaydediliyor] = useState(false);
+
+  // Görüşme bitince çıkan opsiyonel not kutusu
+  const [bitisNotKutusuAcik, setBitisNotKutusuAcik] = useState(false);
 
   const [mesajlar, setMesajlar] = useState([]);
   const [yeniMesaj, setYeniMesaj] = useState("");
   const mesajSonuRef = useRef(null);
 
+  // Canlı Mesajları Dinle (serverTimestamp ile sıralı)
   useEffect(() => {
     const q = query(
       collection(db, "appointments", randevu.id, "messages"),
@@ -61,6 +67,24 @@ export default function SessionRoom({ randevu, kapat }) {
     return () => unsub();
   }, [randevu.id]);
 
+  // Hastaya özel kalıcı notları canlı dinle (silinmez, korunur)
+  useEffect(() => {
+    const noteRef = doc(db, "patientNotes", patientNoteDocId);
+    const unsubNote = onSnapshot(noteRef, (snap) => {
+      if (snap.exists()) {
+        const data = snap.data();
+        if (typeof data.uzmanNotu === "string") {
+          setUzmanHastayaNot(data.uzmanNotu);
+        }
+        if (typeof data.danisanNotu === "string") {
+          setDanisanKendiNotu(data.danisanNotu);
+        }
+      }
+    });
+    return () => unsubNote();
+  }, [patientNoteDocId]);
+
+  // İki tarafta seans sonlandırıldığında anında haberdar ol
   useEffect(() => {
     const callDoc = doc(db, "appointments", randevu.id, "webrtc", "signal");
     const unsubRoom = onSnapshot(callDoc, (snap) => {
@@ -134,7 +158,7 @@ export default function SessionRoom({ randevu, kapat }) {
   async function seansiBaslat() {
     setHata("");
     setBilgi("");
-    setNotModalAcik(false);
+    setBitisNotKutusuAcik(false);
     setSeansSonlandi(false);
     setCagriDurumu("baglaniyor");
     try {
@@ -261,7 +285,7 @@ export default function SessionRoom({ randevu, kapat }) {
     setSeansSonlandi(true);
     setSonlandiranKisi(userData.adSoyad);
     if (isUzman) {
-      setNotModalAcik(true);
+      setBitisNotKutusuAcik(true);
     }
     try {
       const callDoc = doc(db, "appointments", randevu.id, "webrtc", "signal");
@@ -280,22 +304,57 @@ export default function SessionRoom({ randevu, kapat }) {
     }
   }
 
-  async function notuKaydet(e) {
-    e.preventDefault();
-    if (!uzmanNotu.trim()) {
-      setNotModalAcik(false);
-      return;
-    }
+  // Kalıcı not kaydı: hem hastaya özel patientNotes dokümanına hem de mevcut randevuya işlenir (silinmez)
+  async function kaliciNotKaydet(e) {
+    if (e) e.preventDefault();
     setNotKaydediliyor(true);
     setHata("");
+    setBilgi("");
+
     try {
-      await updateDoc(doc(db, "appointments", randevu.id), {
-        uzmanNotu: uzmanNotu.trim(),
-        uzmanNotuEkleyenId: user.uid,
-        uzmanNotuTarihi: serverTimestamp(),
-      });
-      setNotModalAcik(false);
-      setBilgi("Danışan notu kaydedildi.");
+      const noteRef = doc(db, "patientNotes", patientNoteDocId);
+      const apptRef = doc(db, "appointments", randevu.id);
+
+      if (isUzman) {
+        const temizUzmanNotu = uzmanHastayaNot.trim();
+        await setDoc(
+          noteRef,
+          {
+            uzmanId: randevu.uzmanId,
+            danisanId: randevu.danisanId,
+            danisanAdi: randevu.danisanAdi,
+            uzmanNotu: temizUzmanNotu,
+            uzmanNotuGuncellenmeTarihi: serverTimestamp(),
+          },
+          { merge: true }
+        );
+        await updateDoc(apptRef, {
+          uzmanNotu: temizUzmanNotu,
+          uzmanNotuEkleyenId: user.uid,
+          uzmanNotuTarihi: serverTimestamp(),
+        });
+        setBilgi(`${randevu.danisanAdi} için kalıcı uzman notu kaydedildi.`);
+      } else {
+        const temizDanisanNotu = danisanKendiNotu.trim();
+        await setDoc(
+          noteRef,
+          {
+            uzmanId: randevu.uzmanId,
+            danisanId: randevu.danisanId,
+            danisanAdi: randevu.danisanAdi,
+            danisanNotu: temizDanisanNotu,
+            danisanNotuGuncellenmeTarihi: serverTimestamp(),
+          },
+          { merge: true }
+        );
+        await updateDoc(apptRef, {
+          danisanNotu: temizDanisanNotu,
+          danisanNotuTarihi: serverTimestamp(),
+        });
+        setBilgi("Kişisel seans notunuz kalıcı olarak kaydedildi.");
+      }
+
+      setBitisNotKutusuAcik(false);
     } catch (err) {
       setHata("Not kaydedilemedi: " + err.message);
     } finally {
@@ -350,21 +409,22 @@ export default function SessionRoom({ randevu, kapat }) {
       {bilgi && <div className="alert-success">{bilgi}</div>}
       {hata && <div className="alert-error">{hata}</div>}
 
-      {isUzman && notModalAcik && (
+      {/* Görüşme sonu opsiyonel not kutusu (uzman için) */}
+      {isUzman && bitisNotKutusuAcik && (
         <section className="card" style={{ marginBottom: "18px", borderColor: "var(--primary)" }}>
           <h4 style={{ margin: "0 0 6px", fontSize: "16px", fontWeight: 700, color: "var(--primary)" }}>
             Görüşme Sonu Notu — {randevu.danisanAdi}
           </h4>
           <p style={{ margin: "0 0 12px", fontSize: "13px", color: "var(--text-muted)" }}>
-            İsterseniz danışan için seans notu bırakabilir veya iptal edebilirsiniz.
+            Bu hastaya özel notunuz kalıcı olarak saklanır ve silinmez. İstemezseniz iptal edebilirsiniz.
           </p>
-          <form onSubmit={notuKaydet} style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+          <form onSubmit={kaliciNotKaydet} style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
             <textarea
               rows={3}
               className="textarea-field"
-              placeholder="Seans özeti, öneriler veya takip notu..."
-              value={uzmanNotu}
-              onChange={(e) => setUzmanNotu(e.target.value)}
+              placeholder={`${randevu.danisanAdi} için kalıcı seans notu...`}
+              value={uzmanHastayaNot}
+              onChange={(e) => setUzmanHastayaNot(e.target.value)}
             />
             <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
               <button type="submit" disabled={notKaydediliyor} className="btn btn-primary">
@@ -372,7 +432,7 @@ export default function SessionRoom({ randevu, kapat }) {
               </button>
               <button
                 type="button"
-                onClick={() => setNotModalAcik(false)}
+                onClick={() => setBitisNotKutusuAcik(false)}
                 className="btn btn-secondary"
               >
                 İptal
@@ -435,8 +495,8 @@ export default function SessionRoom({ randevu, kapat }) {
                   <button onClick={seansiBaslat} className="btn btn-success">
                     {seansSonlandi ? "Yeni Seans Başlat" : "Seansı Başlat (Odayı Aç)"}
                   </button>
-                  {seansSonlandi && !notModalAcik && (
-                    <button onClick={() => setNotModalAcik(true)} className="btn btn-secondary">
+                  {seansSonlandi && !bitisNotKutusuAcik && (
+                    <button onClick={() => setBitisNotKutusuAcik(true)} className="btn btn-secondary">
                       Not Bırak
                     </button>
                   )}
@@ -459,6 +519,43 @@ export default function SessionRoom({ randevu, kapat }) {
                 </button>
               </>
             )}
+          </div>
+
+          {/* Görüşme sırasında da her an yazılabilen kalıcı not alanı */}
+          <div className="card-soft" style={{ marginTop: "18px", background: "#21181b", borderColor: "#35262c", color: "#fff" }}>
+            <div style={{ fontWeight: 700, fontSize: "14px", marginBottom: "4px" }}>
+              {isUzman
+                ? `${randevu.danisanAdi} İçin Kalıcı Not Defteri`
+                : "Kişisel Seans Notum (Kalıcı)"}
+            </div>
+            <p style={{ margin: "0 0 10px", fontSize: "12.5px", color: "rgba(255,255,255,0.75)" }}>
+              {isUzman
+                ? "Görüşme sırasında bu hastaya özel yazdığınız notlar silinmez ve danışana yansır."
+                : "Görüşme sırasında aldığınız notlar kalıcı olarak kaydedilir ve silinmez."}
+            </p>
+            <form onSubmit={kaliciNotKaydet} style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+              <textarea
+                rows={3}
+                className="textarea-field"
+                placeholder={
+                  isUzman
+                    ? `${randevu.danisanAdi} için not yazın...`
+                    : "Kendi notlarınızı yazın..."
+                }
+                value={isUzman ? uzmanHastayaNot : danisanKendiNotu}
+                onChange={(e) =>
+                  isUzman
+                    ? setUzmanHastayaNot(e.target.value)
+                    : setDanisanKendiNotu(e.target.value)
+                }
+                style={{ background: "#171113", color: "#fff", borderColor: "#3d2d33" }}
+              />
+              <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                <button type="submit" disabled={notKaydediliyor} className="btn btn-light btn-sm">
+                  {notKaydediliyor ? "Kaydediliyor..." : "Notu Kaydet"}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
 
