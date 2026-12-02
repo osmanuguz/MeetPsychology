@@ -48,73 +48,73 @@ export default function AdminPanel() {
 
   return (
     <div>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
-        <h3>Admin Paneli — Uzman Başvuruları (85+ Otomatik Onay)</h3>
-        <button onClick={uzmanlariGetir} style={{ padding: "8px 14px", cursor: "pointer" }}>
+      <div className="section-header" style={{ marginTop: 0 }}>
+        <div>
+          <h3 className="page-heading" style={{ fontSize: "21px" }}>Uzman Başvuruları</h3>
+          <p className="page-subtitle" style={{ margin: 0 }}>85+ puan otomatik onaylanır; dilerseniz buradan manuel işlem yapabilirsiniz.</p>
+        </div>
+        <button onClick={uzmanlariGetir} className="btn btn-secondary">
           Listeyi Yenile
         </button>
       </div>
 
-      {hata && <p style={{ color: "crimson" }}>{hata}</p>}
+      {hata && <div className="alert-error">{hata}</div>}
 
       {yukleniyor ? (
-        <p>Yükleniyor...</p>
+        <div className="card">Yükleniyor...</div>
       ) : uzmanlar.length === 0 ? (
-        <p>Henüz kayıtlı uzman başvurusu yok.</p>
+        <div className="card" style={{ color: "var(--text-muted)" }}>Henüz kayıtlı uzman başvurusu yok.</div>
       ) : (
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "14px" }}>
-          <thead>
-            <tr style={{ background: "#f2f2f2", textAlign: "left" }}>
-              <th style={{ padding: "10px", border: "1px solid #ddd" }}>Ad Soyad</th>
-              <th style={{ padding: "10px", border: "1px solid #ddd" }}>Uzmanlık</th>
-              <th style={{ padding: "10px", border: "1px solid #ddd" }}>E-posta</th>
-              <th style={{ padding: "10px", border: "1px solid #ddd" }}>Sınav Puanı</th>
-              <th style={{ padding: "10px", border: "1px solid #ddd" }}>Durum</th>
-              <th style={{ padding: "10px", border: "1px solid #ddd" }}>İşlemler</th>
-            </tr>
-          </thead>
-          <tbody>
-            {uzmanlar.map((u) => (
-              <tr key={u.id}>
-                <td style={{ padding: "10px", border: "1px solid #ddd" }}>{u.adSoyad}</td>
-                <td style={{ padding: "10px", border: "1px solid #ddd" }}>{u.uzmanlik || "-"}</td>
-                <td style={{ padding: "10px", border: "1px solid #ddd" }}>{u.email}</td>
-                <td style={{ padding: "10px", border: "1px solid #ddd", fontWeight: "bold" }}>
-                  {u.sinavPuani !== null && u.sinavPuani !== undefined ? `${u.sinavPuani} / 100` : "Girmedi"}
-                </td>
-                <td style={{ padding: "10px", border: "1px solid #ddd" }}>
-                  {durumEtiketi[u.status] || u.status}
-                </td>
-                <td style={{ padding: "10px", border: "1px solid #ddd", display: "flex", gap: "6px", flexWrap: "wrap" }}>
-                  {u.status !== "aktif" && (
-                    <button
-                      onClick={() => durumGuncelle(u.id, "aktif")}
-                      style={{ padding: "6px 10px", cursor: "pointer", background: "#2e7d32", color: "#fff", border: "none", borderRadius: "4px" }}
-                    >
-                      Manuel Onayla
-                    </button>
-                  )}
-                  {u.status !== "reddedildi" && (
-                    <button
-                      onClick={() => durumGuncelle(u.id, "reddedildi")}
-                      style={{ padding: "6px 10px", cursor: "pointer", background: "#c62828", color: "#fff", border: "none", borderRadius: "4px" }}
-                    >
-                      Askıya Al / Reddet
-                    </button>
-                  )}
-                  {u.status !== "sinav_bekliyor" && (
-                    <button
-                      onClick={() => durumGuncelle(u.id, "sinav_bekliyor")}
-                      style={{ padding: "6px 10px", cursor: "pointer" }}
-                    >
-                      Sınav Hakkı Tanı
-                    </button>
-                  )}
-                </td>
+        <div className="table-wrap">
+          <table className="modern-table">
+            <thead>
+              <tr>
+                <th>Ad Soyad</th>
+                <th>Uzmanlık</th>
+                <th>E-posta</th>
+                <th>Sınav Puanı</th>
+                <th>Durum</th>
+                <th>İşlemler</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {uzmanlar.map((u) => (
+                <tr key={u.id}>
+                  <td style={{ fontWeight: 700 }}>{u.adSoyad}</td>
+                  <td>{u.uzmanlik || "-"}</td>
+                  <td>{u.email}</td>
+                  <td style={{ fontWeight: 700 }}>
+                    {u.sinavPuani !== null && u.sinavPuani !== undefined ? `${u.sinavPuani} / 100` : "Girmedi"}
+                  </td>
+                  <td>
+                    <span className={`status-pill status-${u.status}`}>
+                      {durumEtiketi[u.status] || u.status}
+                    </span>
+                  </td>
+                  <td>
+                    <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                      {u.status !== "aktif" && (
+                        <button onClick={() => durumGuncelle(u.id, "aktif")} className="btn btn-success btn-sm">
+                          Manuel Onayla
+                        </button>
+                      )}
+                      {u.status !== "reddedildi" && (
+                        <button onClick={() => durumGuncelle(u.id, "reddedildi")} className="btn btn-danger btn-sm">
+                          Reddet
+                        </button>
+                      )}
+                      {u.status !== "sinav_bekliyor" && (
+                        <button onClick={() => durumGuncelle(u.id, "sinav_bekliyor")} className="btn btn-secondary btn-sm">
+                          Sınav Hakkı Tanı
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   );

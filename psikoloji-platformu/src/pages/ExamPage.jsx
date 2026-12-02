@@ -4,7 +4,7 @@ import { db } from "../firebase";
 import { useAuth } from "../context/AuthContext";
 import { examQuestions } from "../data/examQuestions";
 
-const SINAV_SURESI_SANIYE = 900; // 15 dakika (20 soru)
+const SINAV_SURESI_SANIYE = 900;
 const GECME_NOTU = 85;
 
 export default function ExamPage() {
@@ -69,22 +69,21 @@ export default function ExamPage() {
 
   if (!basladi) {
     return (
-      <div style={{ maxWidth: "600px", border: "1px solid #ddd", borderRadius: "8px", padding: "24px" }}>
-        <h3>Uzman Yeterlilik Sınavı</h3>
-        <p style={{ lineHeight: "1.6", fontSize: "14px" }}>
+      <div className="card" style={{ maxWidth: "640px", margin: "0 auto" }}>
+        <h3 className="page-heading">Uzman Yeterlilik Sınavı</h3>
+        <p className="page-subtitle">
           MeetPsychology platformunda danışan kabul edebilmek ve randevu alabilmek için mesleki etik, KVKK ve temel
           klinik yaklaşımları ölçen yeterlilik sınavını geçmeniz gerekmektedir.
         </p>
-        <ul style={{ fontSize: "14px", lineHeight: "1.8" }}>
-          <li>Toplam Soru: <strong>{examQuestions.length}</strong> (Her soru 5 puan)</li>
-          <li>Süre: <strong>15 Dakika</strong></li>
-          <li>Geçme Barajı: <strong>{GECME_NOTU} / 100</strong> (En az 17 doğru)</li>
-          <li><strong>85 ve üzeri</strong> puan aldığınızda hesabınız otomatik olarak aktif edilir.</li>
-        </ul>
-        <button
-          onClick={() => setBasladi(true)}
-          style={{ marginTop: "12px", padding: "12px 20px", cursor: "pointer", fontWeight: "bold" }}
-        >
+        <div className="card-soft" style={{ marginBottom: "20px" }}>
+          <ul style={{ margin: 0, paddingLeft: "18px", fontSize: "13.5px", lineHeight: "1.9", color: "var(--text-muted)" }}>
+            <li>Toplam Soru: <strong style={{ color: "var(--text-main)" }}>{examQuestions.length}</strong> (Her soru 5 puan)</li>
+            <li>Süre: <strong style={{ color: "var(--text-main)" }}>15 Dakika</strong></li>
+            <li>Geçme Barajı: <strong style={{ color: "var(--text-main)" }}>{GECME_NOTU} / 100</strong> (En az 17 doğru)</li>
+            <li><strong style={{ color: "var(--primary)" }}>85 ve üzeri</strong> puan aldığınızda hesabınız otomatik olarak aktif edilir.</li>
+          </ul>
+        </div>
+        <button onClick={() => setBasladi(true)} className="btn btn-primary" style={{ padding: "12px 22px" }}>
           Sınavı Başlat
         </button>
       </div>
@@ -94,37 +93,54 @@ export default function ExamPage() {
   const cevaplananSayisi = Object.keys(cevaplar).length;
 
   return (
-    <div style={{ maxWidth: "740px" }}>
-      <div style={{
+    <div style={{ maxWidth: "780px", margin: "0 auto" }}>
+      <div className="card" style={{
         display: "flex", justifyContent: "space-between", alignItems: "center",
-        padding: "12px 16px", background: "#f5f5f5", borderRadius: "8px", marginBottom: "20px",
-        position: "sticky", top: "10px", border: "1px solid #ddd"
+        padding: "14px 20px", marginBottom: "20px",
+        position: "sticky", top: "12px", zIndex: 20
       }}>
-        <strong>Yeterlilik Sınavı ({cevaplananSayisi}/{examQuestions.length} cevaplandı)</strong>
-        <span style={{ color: kalanSure <= 120 ? "crimson" : "#222", fontWeight: "bold", fontSize: "16px" }}>
+        <strong style={{ fontSize: "14.5px" }}>
+          Yeterlilik Sınavı ({cevaplananSayisi}/{examQuestions.length} cevaplandı)
+        </strong>
+        <span style={{
+          color: kalanSure <= 120 ? "var(--danger-text)" : "var(--primary)",
+          fontWeight: 800, fontSize: "16px"
+        }}>
           Kalan Süre: {sureFormatla(kalanSure)}
         </span>
       </div>
 
-      {hata && <p style={{ color: "crimson" }}>{hata}</p>}
+      {hata && <div className="alert-error">{hata}</div>}
 
       {examQuestions.map((q, index) => (
-        <div key={q.id} style={{ border: "1px solid #e0e0e0", borderRadius: "8px", padding: "16px", marginBottom: "16px" }}>
-          <p style={{ fontWeight: "bold", marginBottom: "12px" }}>
+        <div key={q.id} className="card" style={{ marginBottom: "14px", padding: "20px" }}>
+          <p style={{ fontWeight: 700, margin: "0 0 12px", fontSize: "14.5px", lineHeight: "1.5" }}>
             {index + 1}. {q.soru}
           </p>
           <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-            {q.secenekler.map((secenek, sIndex) => (
-              <label key={sIndex} style={{ display: "flex", gap: "8px", alignItems: "flex-start", cursor: "pointer", fontSize: "14px" }}>
-                <input
-                  type="radio"
-                  name={`soru-${q.id}`}
-                  checked={cevaplar[q.id] === sIndex}
-                  onChange={() => setCevaplar((prev) => ({ ...prev, [q.id]: sIndex }))}
-                />
-                <span>{secenek}</span>
-              </label>
-            ))}
+            {q.secenekler.map((secenek, sIndex) => {
+              const secili = cevaplar[q.id] === sIndex;
+              return (
+                <label
+                  key={sIndex}
+                  style={{
+                    display: "flex", gap: "10px", alignItems: "flex-start", cursor: "pointer",
+                    fontSize: "13.5px", padding: "10px 12px", borderRadius: "8px",
+                    border: `1px solid ${secili ? "var(--primary)" : "var(--border)"}`,
+                    background: secili ? "var(--bg-accent-soft)" : "#fff",
+                  }}
+                >
+                  <input
+                    type="radio"
+                    name={`soru-${q.id}`}
+                    checked={secili}
+                    onChange={() => setCevaplar((prev) => ({ ...prev, [q.id]: sIndex }))}
+                    style={{ marginTop: "2px" }}
+                  />
+                  <span>{secenek}</span>
+                </label>
+              );
+            })}
           </div>
         </div>
       ))}
@@ -132,7 +148,8 @@ export default function ExamPage() {
       <button
         onClick={sinaviBitir}
         disabled={gonderiliyor}
-        style={{ padding: "12px 24px", cursor: "pointer", fontWeight: "bold" }}
+        className="btn btn-primary"
+        style={{ padding: "13px 26px", marginTop: "6px" }}
       >
         {gonderiliyor ? "Değerlendiriliyor..." : "Sınavı Bitir ve Sonucu Gör"}
       </button>

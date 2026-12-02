@@ -90,33 +90,30 @@ export default function AiSupportChat({ kapat }) {
   }
 
   return (
-    <div style={{ maxWidth: "760px", margin: "0 auto" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
+    <div style={{ maxWidth: "800px", margin: "0 auto" }}>
+      <div className="section-header" style={{ marginTop: 0 }}>
         <div>
-          <h3 style={{ margin: 0 }}>7/24 Yapay Zeka Destek Asistanı</h3>
-          <span style={{ fontSize: "12px", color: "#666" }}>
-            Bu sohbet ön destek amaçlıdır; psikolojik tanı koymaz veya gerçek bir terapistin yerini tutmaz.
-          </span>
+          <h3 className="page-heading" style={{ fontSize: "21px" }}>7/24 Yapay Zeka Destek Asistanı</h3>
+          <p className="page-subtitle" style={{ margin: 0 }}>
+            Ön destek sohbeti — psikolojik tanı koymaz veya uzman psikoloğun yerini tutmaz.
+          </p>
         </div>
-        <button onClick={kapat} style={{ padding: "8px 14px", cursor: "pointer" }}>
+        <button onClick={kapat} className="btn btn-secondary">
           Panele Dön
         </button>
       </div>
 
       {krizUyarisi && (
-        <div style={{ background: "#fff0f0", border: "1px solid #d32f2f", color: "#b71c1c", padding: "12px 16px", borderRadius: "8px", marginBottom: "12px", fontSize: "14px" }}>
+        <div className="alert-error" style={{ borderWidth: "1.5px" }}>
           <strong>Acil Destek Uyarısı:</strong> Şu an çok zor bir dönemden geçiyor olabilirsiniz. Yalnız değilsiniz.
           Lütfen derhal <strong>112 Acil Çağrı Merkezi</strong>'ni arayın veya güvendiğiniz bir yakınınızla iletişime geçin.
         </div>
       )}
 
-      {hata && <p style={{ color: "crimson", fontSize: "13px" }}>{hata}</p>}
+      {hata && <div className="alert-error">{hata}</div>}
 
-      <div style={{
-        border: "1px solid #ddd", borderRadius: "8px", height: "460px",
-        display: "flex", flexDirection: "column", background: "#fff"
-      }}>
-        <div style={{ flex: 1, overflowY: "auto", padding: "16px", display: "flex", flexDirection: "column", gap: "10px" }}>
+      <div className="card" style={{ padding: 0, overflow: "hidden", height: "490px", display: "flex", flexDirection: "column" }}>
+        <div style={{ flex: 1, overflowY: "auto", padding: "20px", display: "flex", flexDirection: "column", gap: "12px", background: "var(--bg-soft)" }}>
           {mesajlar.map((m, idx) => {
             const benim = m.role === "user";
             return (
@@ -124,14 +121,18 @@ export default function AiSupportChat({ kapat }) {
                 key={idx}
                 style={{
                   alignSelf: benim ? "flex-end" : "flex-start",
-                  background: benim ? "#1565c0" : "#f1f3f4",
-                  color: benim ? "#fff" : "#222",
-                  padding: "10px 14px",
-                  borderRadius: "10px",
+                  background: benim ? "var(--primary)" : "#fff",
+                  color: benim ? "#fff" : "var(--text-main)",
+                  border: benim ? "none" : "1px solid var(--border)",
+                  padding: "12px 16px",
+                  borderRadius: "14px",
+                  borderBottomRightRadius: benim ? "4px" : "14px",
+                  borderBottomLeftRadius: benim ? "14px" : "4px",
                   maxWidth: "80%",
                   fontSize: "14px",
-                  lineHeight: "1.5",
+                  lineHeight: "1.55",
                   whiteSpace: "pre-wrap",
+                  boxShadow: "0 2px 6px rgba(0,0,0,0.03)",
                 }}
               >
                 {m.text}
@@ -139,27 +140,23 @@ export default function AiSupportChat({ kapat }) {
             );
           })}
           {yukleniyor && (
-            <div style={{ alignSelf: "flex-start", fontSize: "13px", color: "#777", padding: "6px 10px" }}>
+            <div style={{ alignSelf: "flex-start", fontSize: "13px", color: "var(--text-muted)", padding: "6px 12px" }}>
               Asistan yazıyor...
             </div>
           )}
           <div ref={mesajSonuRef} />
         </div>
 
-        <form onSubmit={mesajGonder} style={{ display: "flex", gap: "8px", padding: "10px", borderTop: "1px solid #eee" }}>
+        <form onSubmit={mesajGonder} style={{ display: "flex", gap: "10px", padding: "12px 16px", borderTop: "1px solid var(--border)", background: "#fff" }}>
           <input
             type="text"
+            className="input-field"
             placeholder="Duygularını veya aklındakileri yazabilirsin..."
             value={girdi}
             onChange={(e) => setGirdi(e.target.value)}
             disabled={yukleniyor}
-            style={{ flex: 1, padding: "10px", border: "1px solid #ccc", borderRadius: "6px", fontSize: "14px" }}
           />
-          <button
-            type="submit"
-            disabled={yukleniyor}
-            style={{ padding: "10px 18px", cursor: "pointer", fontWeight: "bold" }}
-          >
+          <button type="submit" disabled={yukleniyor} className="btn btn-primary" style={{ padding: "0 20px" }}>
             Gönder
           </button>
         </form>

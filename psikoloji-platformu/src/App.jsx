@@ -5,20 +5,37 @@ import AdminPanel from "./pages/AdminPanel";
 import ClientDashboard from "./pages/ClientDashboard";
 import ExpertDashboard from "./pages/ExpertDashboard";
 
+const rolEtiketi = {
+  admin: "Yönetici",
+  danisan: "Danışan",
+  uzman: "Uzman",
+};
+
 function AnaYonlendirici() {
   const { user, userData, logout } = useAuth();
 
   if (!user || !userData) return <AuthPage />;
 
   return (
-    <div style={{ padding: "24px", fontFamily: "sans-serif", maxWidth: "1100px", margin: "0 auto" }}>
-      <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid #eee", paddingBottom: "12px", marginBottom: "24px" }}>
-        <span>
-          <strong>MeetPsychology</strong> — Hoş geldin, <strong>{userData.adSoyad}</strong> ({userData.role})
-        </span>
-        <button onClick={logout} style={{ padding: "8px 14px", cursor: "pointer" }}>
-          Çıkış Yap
-        </button>
+    <div className="app-shell">
+      <header className="topbar">
+        <div className="brand-group">
+          <div className="brand-mark">MP</div>
+          <div>
+            <div className="brand-title">MeetPsychology</div>
+            <div className="brand-sub">Online Danışmanlık & Destek Platformu</div>
+          </div>
+        </div>
+
+        <div className="user-pill-row">
+          <span className="user-greeting">
+            Hoş geldin, <strong>{userData.adSoyad}</strong>
+          </span>
+          <span className="role-badge">{rolEtiketi[userData.role] || userData.role}</span>
+          <button onClick={logout} className="btn btn-secondary btn-sm">
+            Çıkış Yap
+          </button>
+        </div>
       </header>
 
       {userData.role === "admin" && <AdminPanel />}
@@ -30,20 +47,24 @@ function AnaYonlendirici() {
       )}
 
       {userData.role === "uzman" && userData.status === "onay_bekliyor" && (
-        <div style={{ border: "1px solid #ddd", borderRadius: "8px", padding: "20px", maxWidth: "560px" }}>
-          <h3>Başvurunuz İnceleniyor</h3>
-          <p>Sınav puanınız: <strong>{userData.sinavPuani} / 100</strong></p>
+        <div className="card" style={{ maxWidth: "560px", margin: "0 auto" }}>
+          <h3 className="page-heading" style={{ fontSize: "20px" }}>Başvurunuz İnceleniyor</h3>
+          <p className="page-subtitle" style={{ margin: 0 }}>
+            Sınav puanınız: <strong>{userData.sinavPuani} / 100</strong>
+          </p>
         </div>
       )}
 
       {userData.role === "uzman" && userData.status === "reddedildi" && (
-        <div style={{ border: "1px solid #f5c6cb", background: "#fff5f5", borderRadius: "8px", padding: "20px", maxWidth: "560px" }}>
-          <h3 style={{ color: "crimson" }}>Yeterlilik Barajı Geçilemedi</h3>
-          <p style={{ fontSize: "14px" }}>
-            Sınav puanınız: <strong>{userData.sinavPuani ?? 0} / 100</strong>. Platformda uzman olarak aktif
-            olabilmek için en az <strong>85 / 100</strong> puan almanız gerekmektedir.
+        <div className="card" style={{ maxWidth: "560px", margin: "0 auto", borderColor: "#f3c6cd" }}>
+          <h3 className="page-heading" style={{ fontSize: "20px", color: "var(--danger-text)" }}>
+            Yeterlilik Barajı Geçilemedi
+          </h3>
+          <p style={{ fontSize: "14px", lineHeight: "1.6", color: "var(--text-muted)" }}>
+            Sınav puanınız: <strong style={{ color: "var(--text-main)" }}>{userData.sinavPuani ?? 0} / 100</strong>. Platformda uzman olarak aktif
+            olabilmek için en az <strong style={{ color: "var(--text-main)" }}>85 / 100</strong> puan almanız gerekmektedir.
           </p>
-          <p style={{ fontSize: "13px", color: "#555" }}>
+          <p style={{ fontSize: "13px", color: "var(--text-muted)", marginBottom: 0 }}>
             Tekrar sınav hakkı için platform yöneticisiyle iletişime geçebilirsiniz.
           </p>
         </div>

@@ -47,36 +47,38 @@ export default function MediaPermissionCheck() {
   }, [stream]);
 
   return (
-    <div style={{ border: "1px solid #ddd", borderRadius: "8px", padding: "16px", maxWidth: "460px", marginTop: "20px" }}>
-      <h4 style={{ marginTop: 0 }}>Kamera ve Mikrofon Kontrolü</h4>
-      <p style={{ fontSize: "13px", color: "#555" }}>
+    <div className="card" style={{ maxWidth: "480px", marginTop: "24px" }}>
+      <h4 style={{ margin: "0 0 6px", fontSize: "15px", fontWeight: 700 }}>Kamera ve Mikrofon Kontrolü</h4>
+      <p style={{ fontSize: "13px", color: "var(--text-muted)", margin: "0 0 14px" }}>
         Online görüntülü seanslara katılabilmek için tarayıcıdan kamera ve mikrofon izni vermeniz gerekir.
       </p>
 
       {durum !== "izin_verildi" ? (
-        <button onClick={izinIste} style={{ padding: "10px 16px", cursor: "pointer" }}>
+        <button onClick={izinIste} className="btn btn-secondary">
           Kamera ve Mikrofon İzni Ver / Test Et
         </button>
       ) : (
-        <button onClick={kamerayiKapat} style={{ padding: "10px 16px", cursor: "pointer" }}>
+        <button onClick={kamerayiKapat} className="btn btn-secondary">
           Testi Bitir (Kamerayı Kapat)
         </button>
       )}
 
       {durum === "izin_verildi" && (
-        <div style={{ marginTop: "12px" }}>
-          <p style={{ color: "green", fontSize: "13px" }}>Kamera ve mikrofon hazır.</p>
+        <div style={{ marginTop: "14px" }}>
+          <div className="alert-success" style={{ padding: "7px 11px", fontSize: "12.5px" }}>
+            Kamera ve mikrofon hazır.
+          </div>
           <video
             ref={videoRef}
             autoPlay
             playsInline
             muted
-            style={{ width: "100%", borderRadius: "6px", background: "#000" }}
+            style={{ width: "100%", borderRadius: "10px", background: "#120c0e" }}
           />
         </div>
       )}
 
-      {hataMesaji && <p style={{ color: "crimson", fontSize: "13px", marginTop: "10px" }}>{hataMesaji}</p>}
+      {hataMesaji && <div className="alert-error" style={{ marginTop: "12px" }}>{hataMesaji}</div>}
     </div>
   );
 }

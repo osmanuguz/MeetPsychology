@@ -243,31 +243,31 @@ export default function SessionRoom({ randevu, kapat }) {
 
   return (
     <div>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
+      <div className="section-header" style={{ marginTop: 0 }}>
         <div>
-          <h3 style={{ margin: 0 }}>
+          <h3 className="page-heading" style={{ fontSize: "21px" }}>
             Canlı Seans Odası — {isUzman ? randevu.danisanAdi : randevu.uzmanAdi}
           </h3>
-          <span style={{ fontSize: "13px", color: "#555" }}>
-            Randevu: {randevu.tarih} — {randevu.saat} | Görüşmeler KVKK gereği kayıt altına alınmaz.
-          </span>
+          <p className="page-subtitle" style={{ margin: 0 }}>
+            Randevu: {randevu.tarih} — {randevu.saat} • Görüşmeler KVKK gereği kayıt altına alınmaz.
+          </p>
         </div>
         <button
           onClick={() => {
             cagriyiTemizle();
             kapat();
           }}
-          style={{ padding: "8px 14px", cursor: "pointer" }}
+          className="btn btn-secondary"
         >
           Panele Dön
         </button>
       </div>
 
-      {hata && <p style={{ color: "crimson", fontSize: "14px" }}>{hata}</p>}
+      {hata && <div className="alert-error">{hata}</div>}
 
-      <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: "16px", alignItems: "start" }}>
-        <div style={{ border: "1px solid #ddd", borderRadius: "8px", padding: "16px", background: "#111", color: "#fff" }}>
-          <div style={{ position: "relative", width: "100%", aspectRatio: "16/9", background: "#000", borderRadius: "6px", overflow: "hidden" }}>
+      <div className="session-grid">
+        <div className="card" style={{ background: "#171113", color: "#fff", borderColor: "#2c1f24" }}>
+          <div style={{ position: "relative", width: "100%", aspectRatio: "16/9", background: "#0b0809", borderRadius: "12px", overflow: "hidden" }}>
             <video
               ref={remoteVideoRef}
               autoPlay
@@ -277,7 +277,7 @@ export default function SessionRoom({ randevu, kapat }) {
             {cagriDurumu !== "bagli" && (
               <div style={{
                 position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center",
-                background: "rgba(0,0,0,0.5)", fontSize: "15px", textAlign: "center", padding: "16px"
+                background: "rgba(11, 8, 9, 0.65)", fontSize: "14.5px", textAlign: "center", padding: "20px", lineHeight: "1.6"
               }}>
                 {cagriDurumu === "hazir"
                   ? isUzman
@@ -293,41 +293,32 @@ export default function SessionRoom({ randevu, kapat }) {
               playsInline
               muted
               style={{
-                position: "absolute", bottom: "12px", right: "12px", width: "160px", height: "100px",
-                objectFit: "cover", borderRadius: "6px", border: "2px solid #fff", background: "#222"
+                position: "absolute", bottom: "14px", right: "14px", width: "165px", height: "102px",
+                objectFit: "cover", borderRadius: "10px", border: "2px solid rgba(255,255,255,0.85)", background: "#241b1e"
               }}
             />
           </div>
 
-          <div style={{ display: "flex", gap: "10px", marginTop: "14px", flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: "10px", marginTop: "16px", flexWrap: "wrap" }}>
             {cagriDurumu === "hazir" ? (
               isUzman ? (
-                <button
-                  onClick={seansiBaslat}
-                  style={{ padding: "10px 18px", cursor: "pointer", background: "#2e7d32", color: "#fff", border: "none", borderRadius: "6px", fontWeight: "bold" }}
-                >
+                <button onClick={seansiBaslat} className="btn btn-success">
                   Seansı Başlat (Odayı Aç)
                 </button>
               ) : (
-                <button
-                  onClick={seansaKatil}
-                  style={{ padding: "10px 18px", cursor: "pointer", background: "#1565c0", color: "#fff", border: "none", borderRadius: "6px", fontWeight: "bold" }}
-                >
+                <button onClick={seansaKatil} className="btn btn-light">
                   Seansa Katıl
                 </button>
               )
             ) : (
               <>
-                <button onClick={mikrofonDegistir} style={{ padding: "10px 14px", cursor: "pointer", borderRadius: "6px", border: "none" }}>
+                <button onClick={mikrofonDegistir} className="btn btn-secondary">
                   {mikrofonAcik ? "Mikrofonu Kapat" : "Mikrofonu Aç"}
                 </button>
-                <button onClick={kameraDegistir} style={{ padding: "10px 14px", cursor: "pointer", borderRadius: "6px", border: "none" }}>
+                <button onClick={kameraDegistir} className="btn btn-secondary">
                   {kameraAcik ? "Kamerayı Kapat" : "Kamerayı Aç"}
                 </button>
-                <button
-                  onClick={cagriyiTemizle}
-                  style={{ padding: "10px 16px", cursor: "pointer", background: "#c62828", color: "#fff", border: "none", borderRadius: "6px", fontWeight: "bold" }}
-                >
+                <button onClick={cagriyiTemizle} className="btn btn-danger">
                   Görüşmeyi Bitir
                 </button>
               </>
@@ -335,14 +326,14 @@ export default function SessionRoom({ randevu, kapat }) {
           </div>
         </div>
 
-        <div style={{ border: "1px solid #ddd", borderRadius: "8px", display: "flex", flexDirection: "column", height: "460px", background: "#fff" }}>
-          <div style={{ padding: "12px 14px", borderBottom: "1px solid #eee", fontWeight: "bold", fontSize: "14px" }}>
+        <div className="card" style={{ padding: 0, overflow: "hidden", display: "flex", flexDirection: "column", height: "495px" }}>
+          <div style={{ padding: "14px 16px", borderBottom: "1px solid var(--border)", fontWeight: 700, fontSize: "14px" }}>
             Seans İçi Mesajlaşma
           </div>
 
-          <div style={{ flex: 1, overflowY: "auto", padding: "12px", display: "flex", flexDirection: "column", gap: "8px" }}>
+          <div style={{ flex: 1, overflowY: "auto", padding: "14px", display: "flex", flexDirection: "column", gap: "10px", background: "var(--bg-soft)" }}>
             {mesajlar.length === 0 ? (
-              <p style={{ fontSize: "13px", color: "#888", textAlign: "center", marginTop: "20px" }}>
+              <p style={{ fontSize: "13px", color: "var(--text-muted)", textAlign: "center", marginTop: "24px" }}>
                 Henüz mesaj yok.
               </p>
             ) : (
@@ -353,14 +344,16 @@ export default function SessionRoom({ randevu, kapat }) {
                     key={m.id}
                     style={{
                       alignSelf: benim ? "flex-end" : "flex-start",
-                      background: benim ? "#e3f2fd" : "#f1f1f1",
-                      padding: "8px 12px",
-                      borderRadius: "8px",
+                      background: benim ? "var(--primary)" : "#fff",
+                      color: benim ? "#fff" : "var(--text-main)",
+                      border: benim ? "none" : "1px solid var(--border)",
+                      padding: "9px 13px",
+                      borderRadius: "12px",
                       maxWidth: "85%",
                       fontSize: "13px",
                     }}
                   >
-                    <div style={{ fontSize: "11px", color: "#666", marginBottom: "2px", fontWeight: "bold" }}>
+                    <div style={{ fontSize: "11px", opacity: 0.75, marginBottom: "2px", fontWeight: 700 }}>
                       {m.senderName}
                     </div>
                     <div>{m.text}</div>
@@ -371,15 +364,15 @@ export default function SessionRoom({ randevu, kapat }) {
             <div ref={mesajSonuRef} />
           </div>
 
-          <form onSubmit={mesajGonder} style={{ display: "flex", borderTop: "1px solid #eee", padding: "8px", gap: "6px" }}>
+          <form onSubmit={mesajGonder} style={{ display: "flex", borderTop: "1px solid var(--border)", padding: "10px", gap: "8px", background: "#fff" }}>
             <input
               type="text"
+              className="input-field"
               placeholder="Mesaj yazın..."
               value={yeniMesaj}
               onChange={(e) => setYeniMesaj(e.target.value)}
-              style={{ flex: 1, padding: "8px", border: "1px solid #ccc", borderRadius: "4px" }}
             />
-            <button type="submit" style={{ padding: "8px 14px", cursor: "pointer", fontWeight: "bold" }}>
+            <button type="submit" className="btn btn-primary">
               Gönder
             </button>
           </form>

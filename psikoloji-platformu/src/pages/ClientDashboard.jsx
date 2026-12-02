@@ -97,97 +97,99 @@ export default function ClientDashboard() {
 
   return (
     <div>
-      <div style={{
-        display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px",
-        padding: "16px 20px", background: "#f4f8ff", border: "1px solid #cce0ff", borderRadius: "8px", marginBottom: "24px"
-      }}>
+      <div className="ai-banner">
         <div>
-          <h4 style={{ margin: "0 0 4px 0" }}>Bir insanla konuşmaya henüz hazır değil misin?</h4>
-          <p style={{ margin: 0, fontSize: "13px", color: "#444" }}>
+          <h4>Bir insanla konuşmaya henüz hazır değil misin?</h4>
+          <p>
             7/24 aktif Yapay Zeka Destek Asistanı ile yargılanmadan sohbet edebilir, içini dökebilirsin.
           </p>
         </div>
-        <button
-          onClick={() => setAiAcik(true)}
-          style={{ padding: "10px 18px", cursor: "pointer", background: "#1565c0", color: "#fff", border: "none", borderRadius: "6px", fontWeight: "bold" }}
-        >
+        <button onClick={() => setAiAcik(true)} className="btn btn-light">
           Yapay Zeka ile Konuş
         </button>
       </div>
 
-      <h3>Danışan Paneli</h3>
+      {mesaj && <div className="alert-success">{mesaj}</div>}
+      {hata && <div className="alert-error">{hata}</div>}
 
-      {mesaj && <p style={{ color: "green", fontWeight: "bold" }}>{mesaj}</p>}
-      {hata && <p style={{ color: "crimson" }}>{hata}</p>}
+      <div className="section-header" style={{ marginTop: 0 }}>
+        <h3 className="section-title">Onaylı Psikologlar ve Uzmanlar</h3>
+      </div>
 
-      <section style={{ marginBottom: "28px" }}>
-        <h4>Onaylı Psikologlar ve Uzmanlar</h4>
-        {uzmanlar.length === 0 ? (
-          <p style={{ fontSize: "14px", color: "#555" }}>Şu an aktif/onaylı uzman bulunmuyor.</p>
-        ) : (
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: "14px" }}>
-            {uzmanlar.map((u) => (
-              <div key={u.id} style={{ border: "1px solid #ddd", borderRadius: "8px", padding: "16px" }}>
-                <strong>{u.adSoyad}</strong>
-                <p style={{ margin: "6px 0", fontSize: "13px", color: "#555" }}>{u.uzmanlik || "Uzman"}</p>
-                <p style={{ margin: "6px 0", fontSize: "12px", color: "#2e7d32" }}>
-                  Yeterlilik Puanı: {u.sinavPuani ?? "-"} / 100
-                </p>
+      {uzmanlar.length === 0 ? (
+        <div className="card" style={{ color: "var(--text-muted)", fontSize: "14px" }}>
+          Şu an aktif/onaylı uzman bulunmuyor.
+        </div>
+      ) : (
+        <div className="expert-grid">
+          {uzmanlar.map((u) => (
+            <div key={u.id} className="expert-card">
+              <div>
+                <h4 className="expert-name">{u.adSoyad}</h4>
+                <p className="expert-spec">{u.uzmanlik || "Uzman"}</p>
+              </div>
+              <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                <span className="score-tag">Yeterlilik: {u.sinavPuani ?? "-"} / 100</span>
                 <button
                   onClick={() => {
                     setSeciliUzman(u);
                     setMesaj("");
                     setHata("");
                   }}
-                  style={{ marginTop: "8px", padding: "8px 14px", cursor: "pointer" }}
+                  className="btn btn-primary"
                 >
                   Randevu Al
                 </button>
               </div>
-            ))}
-          </div>
-        )}
-      </section>
+            </div>
+          ))}
+        </div>
+      )}
 
       {seciliUzman && (
-        <section style={{ border: "1px solid #0066cc", borderRadius: "8px", padding: "18px", maxWidth: "460px", marginBottom: "28px", background: "#f9fbff" }}>
-          <h4 style={{ marginTop: 0 }}>{seciliUzman.adSoyad} — Randevu Talebi</h4>
-          <form onSubmit={randevuOlustur} style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-            <label style={{ fontSize: "13px" }}>
-              Tarih:
+        <section className="card" style={{ maxWidth: "480px", marginTop: "24px", borderColor: "var(--primary)" }}>
+          <h4 style={{ margin: "0 0 14px", fontSize: "16px", fontWeight: 700, color: "var(--primary)" }}>
+            {seciliUzman.adSoyad} — Randevu Talebi
+          </h4>
+          <form onSubmit={randevuOlustur} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+            <label style={{ fontSize: "13px", fontWeight: 600 }}>
+              Tarih
               <input
                 type="date"
+                className="input-field"
                 value={tarih}
                 onChange={(e) => setTarih(e.target.value)}
                 required
-                style={{ display: "block", width: "100%", marginTop: "4px", padding: "6px" }}
+                style={{ marginTop: "5px" }}
               />
             </label>
-            <label style={{ fontSize: "13px" }}>
-              Saat:
+            <label style={{ fontSize: "13px", fontWeight: 600 }}>
+              Saat
               <input
                 type="time"
+                className="input-field"
                 value={saat}
                 onChange={(e) => setSaat(e.target.value)}
                 required
-                style={{ display: "block", width: "100%", marginTop: "4px", padding: "6px" }}
+                style={{ marginTop: "5px" }}
               />
             </label>
-            <label style={{ fontSize: "13px" }}>
-              Kısa Not (İsteğe bağlı):
+            <label style={{ fontSize: "13px", fontWeight: 600 }}>
+              Kısa Not (İsteğe bağlı)
               <textarea
                 rows={3}
+                className="textarea-field"
                 placeholder="Görüşmek istediğiniz konu hakkında kısa bilgi..."
                 value={notMetni}
                 onChange={(e) => setNotMetni(e.target.value)}
-                style={{ display: "block", width: "100%", marginTop: "4px", padding: "6px" }}
+                style={{ marginTop: "5px" }}
               />
             </label>
-            <div style={{ display: "flex", gap: "8px" }}>
-              <button type="submit" style={{ padding: "8px 16px", cursor: "pointer", fontWeight: "bold" }}>
+            <div style={{ display: "flex", gap: "8px", marginTop: "4px" }}>
+              <button type="submit" className="btn btn-primary">
                 Randevuyu Gönder
               </button>
-              <button type="button" onClick={() => setSeciliUzman(null)} style={{ padding: "8px 14px", cursor: "pointer" }}>
+              <button type="button" onClick={() => setSeciliUzman(null)} className="btn btn-secondary">
                 Vazgeç
               </button>
             </div>
@@ -195,51 +197,54 @@ export default function ClientDashboard() {
         </section>
       )}
 
-      <section style={{ marginBottom: "28px" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
-          <h4 style={{ margin: 0 }}>Randevularım</h4>
-          <button onClick={verileriYukle} style={{ padding: "6px 12px", cursor: "pointer" }}>
+      <section style={{ marginTop: "28px" }}>
+        <div className="section-header">
+          <h4 className="section-title">Randevularım</h4>
+          <button onClick={verileriYukle} className="btn btn-secondary btn-sm">
             Yenile
           </button>
         </div>
         {randevular.length === 0 ? (
-          <p style={{ fontSize: "14px", color: "#555" }}>Henüz bir randevunuz yok.</p>
+          <div className="card" style={{ color: "var(--text-muted)", fontSize: "14px" }}>
+            Henüz bir randevunuz yok.
+          </div>
         ) : (
-          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "14px" }}>
-            <thead>
-              <tr style={{ background: "#f2f2f2", textAlign: "left" }}>
-                <th style={{ padding: "10px", border: "1px solid #ddd" }}>Uzman</th>
-                <th style={{ padding: "10px", border: "1px solid #ddd" }}>Tarih / Saat</th>
-                <th style={{ padding: "10px", border: "1px solid #ddd" }}>Not</th>
-                <th style={{ padding: "10px", border: "1px solid #ddd" }}>Durum</th>
-                <th style={{ padding: "10px", border: "1px solid #ddd" }}>Seans</th>
-              </tr>
-            </thead>
-            <tbody>
-              {randevular.map((r) => (
-                <tr key={r.id}>
-                  <td style={{ padding: "10px", border: "1px solid #ddd" }}>{r.uzmanAdi}</td>
-                  <td style={{ padding: "10px", border: "1px solid #ddd" }}>{r.tarih} — {r.saat}</td>
-                  <td style={{ padding: "10px", border: "1px solid #ddd" }}>{r.not || "-"}</td>
-                  <td style={{ padding: "10px", border: "1px solid #ddd", fontWeight: "bold" }}>
-                    {durumEtiketi[r.status] || r.status}
-                  </td>
-                  <td style={{ padding: "10px", border: "1px solid #ddd" }}>
-                    {r.status === "onaylandi" ? (
-                      <button
-                        onClick={() => setAktifSeans(r)}
-                        style={{ padding: "6px 12px", cursor: "pointer", background: "#1565c0", color: "#fff", border: "none", borderRadius: "4px", fontWeight: "bold" }}
-                      >
-                        Seans Odasına Gir
-                      </button>
-                    ) : (
-                      <span style={{ fontSize: "12px", color: "#888" }}>-</span>
-                    )}
-                  </td>
+          <div className="table-wrap">
+            <table className="modern-table">
+              <thead>
+                <tr>
+                  <th>Uzman</th>
+                  <th>Tarih / Saat</th>
+                  <th>Not</th>
+                  <th>Durum</th>
+                  <th>Seans</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {randevular.map((r) => (
+                  <tr key={r.id}>
+                    <td style={{ fontWeight: 700 }}>{r.uzmanAdi}</td>
+                    <td>{r.tarih} — {r.saat}</td>
+                    <td>{r.not || "-"}</td>
+                    <td>
+                      <span className={`status-pill status-${r.status}`}>
+                        {durumEtiketi[r.status] || r.status}
+                      </span>
+                    </td>
+                    <td>
+                      {r.status === "onaylandi" ? (
+                        <button onClick={() => setAktifSeans(r)} className="btn btn-primary btn-sm">
+                          Seans Odasına Gir
+                        </button>
+                      ) : (
+                        <span style={{ fontSize: "12.5px", color: "var(--text-muted)" }}>-</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
 

@@ -49,74 +49,73 @@ export default function ExpertDashboard() {
 
   return (
     <div>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
+      <div className="section-header" style={{ marginTop: 0 }}>
         <div>
-          <h3 style={{ marginBottom: "4px" }}>Uzman Paneli (Onaylı)</h3>
-          <p style={{ margin: 0, fontSize: "13px", color: "#2e7d32" }}>
-            Yeterlilik Sınavı Puanı: <strong>{userData.sinavPuani ?? "-"} / 100</strong> — Danışan kabulüne açıksınız.
+          <h3 className="page-heading" style={{ fontSize: "21px" }}>Uzman Paneli</h3>
+          <p className="page-subtitle" style={{ margin: 0 }}>
+            Yeterlilik Sınavı Puanı: <strong style={{ color: "var(--success-text)" }}>{userData.sinavPuani ?? "-"} / 100</strong> • Danışan kabulüne açıksınız.
           </p>
         </div>
-        <button onClick={randevulariGetir} style={{ padding: "8px 14px", cursor: "pointer" }}>
+        <button onClick={randevulariGetir} className="btn btn-secondary">
           Randevuları Yenile
         </button>
       </div>
 
-      {hata && <p style={{ color: "crimson" }}>{hata}</p>}
+      {hata && <div className="alert-error">{hata}</div>}
 
-      <section style={{ marginTop: "20px", marginBottom: "28px" }}>
-        <h4>Gelen Randevu Talepleri</h4>
+      <section style={{ marginTop: "20px" }}>
+        <h4 className="section-title" style={{ marginBottom: "12px" }}>Gelen Randevu Talepleri</h4>
         {randevular.length === 0 ? (
-          <p style={{ fontSize: "14px", color: "#555" }}>Henüz gelen randevu talebi yok.</p>
+          <div className="card" style={{ color: "var(--text-muted)", fontSize: "14px" }}>
+            Henüz gelen randevu talebi yok.
+          </div>
         ) : (
-          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "14px" }}>
-            <thead>
-              <tr style={{ background: "#f2f2f2", textAlign: "left" }}>
-                <th style={{ padding: "10px", border: "1px solid #ddd" }}>Danışan</th>
-                <th style={{ padding: "10px", border: "1px solid #ddd" }}>Tarih / Saat</th>
-                <th style={{ padding: "10px", border: "1px solid #ddd" }}>Not</th>
-                <th style={{ padding: "10px", border: "1px solid #ddd" }}>Durum</th>
-                <th style={{ padding: "10px", border: "1px solid #ddd" }}>İşlem</th>
-              </tr>
-            </thead>
-            <tbody>
-              {randevular.map((r) => (
-                <tr key={r.id}>
-                  <td style={{ padding: "10px", border: "1px solid #ddd" }}>{r.danisanAdi}</td>
-                  <td style={{ padding: "10px", border: "1px solid #ddd" }}>{r.tarih} — {r.saat}</td>
-                  <td style={{ padding: "10px", border: "1px solid #ddd" }}>{r.not || "-"}</td>
-                  <td style={{ padding: "10px", border: "1px solid #ddd", fontWeight: "bold" }}>
-                    {durumEtiketi[r.status] || r.status}
-                  </td>
-                  <td style={{ padding: "10px", border: "1px solid #ddd", display: "flex", gap: "6px", flexWrap: "wrap" }}>
-                    {r.status !== "onaylandi" && (
-                      <button
-                        onClick={() => randevuDurumGuncelle(r.id, "onaylandi")}
-                        style={{ padding: "6px 10px", cursor: "pointer", background: "#2e7d32", color: "#fff", border: "none", borderRadius: "4px" }}
-                      >
-                        Onayla
-                      </button>
-                    )}
-                    {r.status === "onaylandi" && (
-                      <button
-                        onClick={() => setAktifSeans(r)}
-                        style={{ padding: "6px 12px", cursor: "pointer", background: "#1565c0", color: "#fff", border: "none", borderRadius: "4px", fontWeight: "bold" }}
-                      >
-                        Seans Odasına Gir
-                      </button>
-                    )}
-                    {r.status !== "iptal" && (
-                      <button
-                        onClick={() => randevuDurumGuncelle(r.id, "iptal")}
-                        style={{ padding: "6px 10px", cursor: "pointer", background: "#c62828", color: "#fff", border: "none", borderRadius: "4px" }}
-                      >
-                        İptal Et
-                      </button>
-                    )}
-                  </td>
+          <div className="table-wrap">
+            <table className="modern-table">
+              <thead>
+                <tr>
+                  <th>Danışan</th>
+                  <th>Tarih / Saat</th>
+                  <th>Not</th>
+                  <th>Durum</th>
+                  <th>İşlem</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {randevular.map((r) => (
+                  <tr key={r.id}>
+                    <td style={{ fontWeight: 700 }}>{r.danisanAdi}</td>
+                    <td>{r.tarih} — {r.saat}</td>
+                    <td>{r.not || "-"}</td>
+                    <td>
+                      <span className={`status-pill status-${r.status}`}>
+                        {durumEtiketi[r.status] || r.status}
+                      </span>
+                    </td>
+                    <td>
+                      <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                        {r.status !== "onaylandi" && (
+                          <button onClick={() => randevuDurumGuncelle(r.id, "onaylandi")} className="btn btn-success btn-sm">
+                            Onayla
+                          </button>
+                        )}
+                        {r.status === "onaylandi" && (
+                          <button onClick={() => setAktifSeans(r)} className="btn btn-primary btn-sm">
+                            Seans Odasına Gir
+                          </button>
+                        )}
+                        {r.status !== "iptal" && (
+                          <button onClick={() => randevuDurumGuncelle(r.id, "iptal")} className="btn btn-danger btn-sm">
+                            İptal Et
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
 

@@ -57,26 +57,41 @@ export default function AuthPage() {
   }
 
   return (
-    <div style={{ maxWidth: "440px", margin: "40px auto", fontFamily: "sans-serif" }}>
-      <h2>{isLogin ? "MeetPsychology — Giriş Yap" : "MeetPsychology — Hesap Oluştur"}</h2>
+    <div className="auth-container">
+      <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "18px" }}>
+        <div className="brand-mark">MP</div>
+        <div>
+          <div className="brand-title">MeetPsychology</div>
+          <div className="brand-sub">Güvenli Psikolojik Danışmanlık & Destek</div>
+        </div>
+      </div>
 
-      {hata && <p style={{ color: "crimson", fontSize: "14px" }}>{hata}</p>}
+      <h2 style={{ margin: "0 0 6px", fontSize: "21px", fontWeight: 800 }}>
+        {isLogin ? "Tekrar Hoş Geldin" : "Hesap Oluştur"}
+      </h2>
+      <p style={{ margin: "0 0 18px", fontSize: "13.5px", color: "var(--text-muted)" }}>
+        {isLogin
+          ? "Randevularına, seans odana veya destek asistanına erişmek için giriş yap."
+          : "Danışan veya uzman olarak platforma katıl."}
+      </p>
+
+      {hata && <div className="alert-error">{hata}</div>}
 
       <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
         {!isLogin && (
           <>
-            <div style={{ display: "flex", gap: "8px" }}>
+            <div className="role-switch">
               <button
                 type="button"
+                className={role === "danisan" ? "active" : ""}
                 onClick={() => setRole("danisan")}
-                style={{ flex: 1, padding: "10px", fontWeight: role === "danisan" ? "bold" : "normal" }}
               >
                 Danışanım
               </button>
               <button
                 type="button"
+                className={role === "uzman" ? "active" : ""}
                 onClick={() => setRole("uzman")}
-                style={{ flex: 1, padding: "10px", fontWeight: role === "uzman" ? "bold" : "normal" }}
               >
                 Psikolog / Yardımcı
               </button>
@@ -84,6 +99,7 @@ export default function AuthPage() {
 
             <input
               type="text"
+              className="input-field"
               placeholder="Ad Soyad"
               value={adSoyad}
               onChange={(e) => setAdSoyad(e.target.value)}
@@ -93,6 +109,7 @@ export default function AuthPage() {
             {role === "uzman" && (
               <input
                 type="text"
+                className="input-field"
                 placeholder="Ünvan / Uzmanlık (Örn: Klinik Psikolog, PDR)"
                 value={uzmanlik}
                 onChange={(e) => setUzmanlik(e.target.value)}
@@ -104,6 +121,7 @@ export default function AuthPage() {
 
         <input
           type="email"
+          className="input-field"
           placeholder="E-posta"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
@@ -111,6 +129,7 @@ export default function AuthPage() {
         />
         <input
           type="password"
+          className="input-field"
           placeholder="Şifre (en az 6 karakter)"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
@@ -118,18 +137,19 @@ export default function AuthPage() {
         />
 
         {!isLogin && (
-          <div style={{ fontSize: "13px", display: "flex", flexDirection: "column", gap: "8px" }}>
-            <label style={{ display: "flex", gap: "8px", alignItems: "flex-start" }}>
+          <div style={{ fontSize: "12.5px", color: "var(--text-muted)", display: "flex", flexDirection: "column", gap: "8px", marginTop: "2px" }}>
+            <label style={{ display: "flex", gap: "8px", alignItems: "flex-start", cursor: "pointer" }}>
               <input
                 type="checkbox"
                 checked={kvkkOnay}
                 onChange={(e) => setKvkkOnay(e.target.checked)}
+                style={{ marginTop: "2px" }}
               />
               <span>
                 <button
                   type="button"
                   onClick={() => setModalAcik(true)}
-                  style={{ background: "none", border: "none", color: "#0066cc", padding: 0, textDecoration: "underline", cursor: "pointer" }}
+                  style={{ background: "none", border: "none", color: "var(--primary)", fontWeight: 700, padding: 0, textDecoration: "underline", cursor: "pointer" }}
                 >
                   KVKK Aydınlatma Metni ve Acil Durum Uyarısını
                 </button>{" "}
@@ -137,11 +157,12 @@ export default function AuthPage() {
               </span>
             </label>
 
-            <label style={{ display: "flex", gap: "8px", alignItems: "flex-start" }}>
+            <label style={{ display: "flex", gap: "8px", alignItems: "flex-start", cursor: "pointer" }}>
               <input
                 type="checkbox"
                 checked={acikRizaOnay}
                 onChange={(e) => setAcikRizaOnay(e.target.checked)}
+                style={{ marginTop: "2px" }}
               />
               <span>
                 Online danışmanlık kapsamında özel nitelikli kişisel verilerimin (sağlık verisi) işlenmesine açık rıza veriyorum.
@@ -150,35 +171,32 @@ export default function AuthPage() {
           </div>
         )}
 
-        <button type="submit" style={{ padding: "12px", cursor: "pointer" }}>
+        <button type="submit" className="btn btn-primary" style={{ padding: "12px", marginTop: "4px" }}>
           {isLogin ? "Giriş Yap" : role === "uzman" ? "Kayıt Ol ve Sınava Geç" : "Kayıt Ol"}
         </button>
       </form>
 
-      <div style={{ margin: "16px 0", textAlign: "center", color: "#888", fontSize: "13px" }}>veya</div>
+      <div style={{ margin: "16px 0", textAlign: "center", color: "var(--text-muted)", fontSize: "12px" }}>
+        veya
+      </div>
 
       <button
         type="button"
         onClick={handleGoogleAuth}
-        style={{
-          width: "100%",
-          padding: "12px",
-          cursor: "pointer",
-          backgroundColor: "#fff",
-          color: "#333",
-          border: "1px solid #ccc",
-          fontWeight: "bold",
-        }}
+        className="btn btn-secondary"
+        style={{ width: "100%", padding: "11px" }}
       >
         {isLogin ? "Google ile Giriş Yap" : "Google ile Kayıt Ol"}
       </button>
 
-      <button
-        onClick={() => setIsLogin(!isLogin)}
-        style={{ marginTop: "16px", background: "none", border: "none", color: "#0066cc", cursor: "pointer" }}
-      >
-        {isLogin ? "Hesabın yok mu? Kayıt ol" : "Zaten hesabın var mı? Giriş yap"}
-      </button>
+      <div style={{ marginTop: "18px", textAlign: "center" }}>
+        <button
+          onClick={() => setIsLogin(!isLogin)}
+          style={{ background: "none", border: "none", color: "var(--primary)", fontWeight: 700, fontSize: "13px", cursor: "pointer" }}
+        >
+          {isLogin ? "Hesabın yok mu? Kayıt ol" : "Zaten hesabın var mı? Giriş yap"}
+        </button>
+      </div>
 
       <KvkkModal acik={modalAcik} kapat={() => setModalAcik(false)} />
     </div>
