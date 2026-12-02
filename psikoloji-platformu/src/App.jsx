@@ -11,7 +11,7 @@ function AnaYonlendirici() {
   if (!user || !userData) return <AuthPage />;
 
   return (
-    <div style={{ padding: "24px", fontFamily: "sans-serif", maxWidth: "1000px", margin: "0 auto" }}>
+    <div style={{ padding: "24px", fontFamily: "sans-serif", maxWidth: "1100px", margin: "0 auto" }}>
       <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid #eee", paddingBottom: "12px", marginBottom: "24px" }}>
         <span>
           <strong>MeetPsychology</strong> — Hoş geldin, <strong>{userData.adSoyad}</strong> ({userData.role})

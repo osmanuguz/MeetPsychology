@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 export default function MediaPermissionCheck() {
   const videoRef = useRef(null);
   const [stream, setStream] = useState(null);
-  const [durum, setDurum] = useState("bekliyor"); // bekliyor | izin_verildi | reddedildi
+  const [durum, setDurum] = useState("bekliyor");
   const [hataMesaji, setHataMesaji] = useState("");
 
   async function izinIste() {

@@ -3,12 +3,14 @@ import { collection, query, where, getDocs, addDoc } from "firebase/firestore";
 import { db } from "../firebase";
 import { useAuth } from "../context/AuthContext";
 import MediaPermissionCheck from "../components/MediaPermissionCheck";
+import SessionRoom from "./SessionRoom";
 
 export default function ClientDashboard() {
   const { user, userData } = useAuth();
   const [uzmanlar, setUzmanlar] = useState([]);
   const [randevular, setRandevular] = useState([]);
   const [seciliUzman, setSeciliUzman] = useState(null);
+  const [aktifSeans, setAktifSeans] = useState(null);
   const [tarih, setTarih] = useState("");
   const [saat, setSaat] = useState("");
   const [notMetni, setNotMetni] = useState("");
@@ -42,6 +44,10 @@ export default function ClientDashboard() {
     verileriYukle();
   }, []);
 
+  if (aktifSeans) {
+    return <SessionRoom randevu={aktifSeans} kapat={() => setAktifSeans(null)} />;
+  }
+
   async function randevuOlustur(e) {
     e.preventDefault();
     setMesaj("");
@@ -62,7 +68,7 @@ export default function ClientDashboard() {
         tarih,
         saat,
         not: notMetni.trim(),
-        status: "bekliyor", // bekliyor | onaylandi | iptal
+        status: "bekliyor",
         olusturulmaTarihi: new Date().toISOString(),
       });
 
@@ -166,7 +172,12 @@ export default function ClientDashboard() {
       )}
 
       <section style={{ marginBottom: "28px" }}>
-        <h4>Randevularım</h4>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
+          <h4 style={{ margin: 0 }}>Randevularım</h4>
+          <button onClick={verileriYukle} style={{ padding: "6px 12px", cursor: "pointer" }}>
+            Yenile
+          </button>
+        </div>
         {randevular.length === 0 ? (
           <p style={{ fontSize: "14px", color: "#555" }}>Henüz bir randevunuz yok.</p>
         ) : (
@@ -177,6 +188,7 @@ export default function ClientDashboard() {
                 <th style={{ padding: "10px", border: "1px solid #ddd" }}>Tarih / Saat</th>
                 <th style={{ padding: "10px", border: "1px solid #ddd" }}>Not</th>
                 <th style={{ padding: "10px", border: "1px solid #ddd" }}>Durum</th>
+                <th style={{ padding: "10px", border: "1px solid #ddd" }}>Seans</th>
               </tr>
             </thead>
             <tbody>
@@ -187,6 +199,18 @@ export default function ClientDashboard() {
                   <td style={{ padding: "10px", border: "1px solid #ddd" }}>{r.not || "-"}</td>
                   <td style={{ padding: "10px", border: "1px solid #ddd", fontWeight: "bold" }}>
                     {durumEtiketi[r.status] || r.status}
+                  </td>
+                  <td style={{ padding: "10px", border: "1px solid #ddd" }}>
+                    {r.status === "onaylandi" ? (
+                      <button
+                        onClick={() => setAktifSeans(r)}
+                        style={{ padding: "6px 12px", cursor: "pointer", background: "#1565c0", color: "#fff", border: "none", borderRadius: "4px", fontWeight: "bold" }}
+                      >
+                        Seans Odasına Gir
+                      </button>
+                    ) : (
+                      <span style={{ fontSize: "12px", color: "#888" }}>-</span>
+                    )}
                   </td>
                 </tr>
               ))}

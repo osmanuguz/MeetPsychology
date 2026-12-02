@@ -3,10 +3,12 @@ import { collection, query, where, getDocs, doc, updateDoc } from "firebase/fire
 import { db } from "../firebase";
 import { useAuth } from "../context/AuthContext";
 import MediaPermissionCheck from "../components/MediaPermissionCheck";
+import SessionRoom from "./SessionRoom";
 
 export default function ExpertDashboard() {
   const { user, userData } = useAuth();
   const [randevular, setRandevular] = useState([]);
+  const [aktifSeans, setAktifSeans] = useState(null);
   const [hata, setHata] = useState("");
 
   async function randevulariGetir() {
@@ -34,6 +36,10 @@ export default function ExpertDashboard() {
   useEffect(() => {
     randevulariGetir();
   }, []);
+
+  if (aktifSeans) {
+    return <SessionRoom randevu={aktifSeans} kapat={() => setAktifSeans(null)} />;
+  }
 
   const durumEtiketi = {
     bekliyor: "Onay Bekliyor",
@@ -81,13 +87,21 @@ export default function ExpertDashboard() {
                   <td style={{ padding: "10px", border: "1px solid #ddd", fontWeight: "bold" }}>
                     {durumEtiketi[r.status] || r.status}
                   </td>
-                  <td style={{ padding: "10px", border: "1px solid #ddd", display: "flex", gap: "6px" }}>
+                  <td style={{ padding: "10px", border: "1px solid #ddd", display: "flex", gap: "6px", flexWrap: "wrap" }}>
                     {r.status !== "onaylandi" && (
                       <button
                         onClick={() => randevuDurumGuncelle(r.id, "onaylandi")}
                         style={{ padding: "6px 10px", cursor: "pointer", background: "#2e7d32", color: "#fff", border: "none", borderRadius: "4px" }}
                       >
                         Onayla
+                      </button>
+                    )}
+                    {r.status === "onaylandi" && (
+                      <button
+                        onClick={() => setAktifSeans(r)}
+                        style={{ padding: "6px 12px", cursor: "pointer", background: "#1565c0", color: "#fff", border: "none", borderRadius: "4px", fontWeight: "bold" }}
+                      >
+                        Seans Odasına Gir
                       </button>
                     )}
                     {r.status !== "iptal" && (

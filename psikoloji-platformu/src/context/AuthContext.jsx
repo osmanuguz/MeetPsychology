@@ -38,7 +38,7 @@ export function AuthProvider({ children }) {
       uid: res.user.uid,
       adSoyad,
       email,
-      role, // "danisan" | "uzman" | "admin"
+      role,
       uzmanlik,
       status: role === "uzman" ? "sinav_bekliyor" : "aktif",
       sinavPuani: null,
