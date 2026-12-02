@@ -26,24 +26,21 @@ export default function SessionRoom({ randevu, kapat }) {
   const { user, userData } = useAuth();
   const isUzman = userData.role === "uzman";
 
-  // Video & WebRTC Refs
   const localVideoRef = useRef(null);
   const remoteVideoRef = useRef(null);
   const pcRef = useRef(null);
   const localStreamRef = useRef(null);
   const unsubRef = useRef([]);
 
-  const [cagriDurumu, setCagriDurumu] = useState("hazir"); // hazir | baglaniyor | bagli
+  const [cagriDurumu, setCagriDurumu] = useState("hazir");
   const [kameraAcik, setKameraAcik] = useState(true);
   const [mikrofonAcik, setMikrofonAcik] = useState(true);
   const [hata, setHata] = useState("");
 
-  // Mesajlaşma State
   const [mesajlar, setMesajlar] = useState([]);
   const [yeniMesaj, setYeniMesaj] = useState("");
   const mesajSonuRef = useRef(null);
 
-  // Canlı Mesajları Dinle
   useEffect(() => {
     const q = query(
       collection(db, "appointments", randevu.id, "messages"),
@@ -56,7 +53,6 @@ export default function SessionRoom({ randevu, kapat }) {
     return () => unsub();
   }, [randevu.id]);
 
-  // Sayfadan çıkarken temizlik
   useEffect(() => {
     return () => {
       cagriyiTemizle();
@@ -110,7 +106,6 @@ export default function SessionRoom({ randevu, kapat }) {
     return pc;
   }
 
-  // Uzman: Odayı Başlatır (Offer oluşturur)
   async function seansiBaslat() {
     setHata("");
     setCagriDurumu("baglaniyor");
@@ -120,7 +115,6 @@ export default function SessionRoom({ randevu, kapat }) {
       const offerCandidates = collection(callDoc, "offerCandidates");
       const answerCandidates = collection(callDoc, "answerCandidates");
 
-      // Eski adayları temizle
       const eskiOffer = await getDocs(offerCandidates);
       eskiOffer.forEach((d) => deleteDoc(d.ref));
       const eskiAnswer = await getDocs(answerCandidates);
@@ -164,7 +158,6 @@ export default function SessionRoom({ randevu, kapat }) {
     }
   }
 
-  // Danışan: Başlatılmış Odaya Katılır (Answer oluşturur)
   async function seansaKatil() {
     setHata("");
     setCagriDurumu("baglaniyor");
@@ -273,7 +266,6 @@ export default function SessionRoom({ randevu, kapat }) {
       {hata && <p style={{ color: "crimson", fontSize: "14px" }}>{hata}</p>}
 
       <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: "16px", alignItems: "start" }}>
-        {/* SOL: GÖRÜNTÜLÜ GÖRÜŞME */}
         <div style={{ border: "1px solid #ddd", borderRadius: "8px", padding: "16px", background: "#111", color: "#fff" }}>
           <div style={{ position: "relative", width: "100%", aspectRatio: "16/9", background: "#000", borderRadius: "6px", overflow: "hidden" }}>
             <video
@@ -343,7 +335,6 @@ export default function SessionRoom({ randevu, kapat }) {
           </div>
         </div>
 
-        {/* SAĞ: CANLI MESAJLAŞMA */}
         <div style={{ border: "1px solid #ddd", borderRadius: "8px", display: "flex", flexDirection: "column", height: "460px", background: "#fff" }}>
           <div style={{ padding: "12px 14px", borderBottom: "1px solid #eee", fontWeight: "bold", fontSize: "14px" }}>
             Seans İçi Mesajlaşma

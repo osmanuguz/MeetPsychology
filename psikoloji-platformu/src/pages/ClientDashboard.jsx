@@ -4,6 +4,7 @@ import { db } from "../firebase";
 import { useAuth } from "../context/AuthContext";
 import MediaPermissionCheck from "../components/MediaPermissionCheck";
 import SessionRoom from "./SessionRoom";
+import AiSupportChat from "./AiSupportChat";
 
 export default function ClientDashboard() {
   const { user, userData } = useAuth();
@@ -11,6 +12,7 @@ export default function ClientDashboard() {
   const [randevular, setRandevular] = useState([]);
   const [seciliUzman, setSeciliUzman] = useState(null);
   const [aktifSeans, setAktifSeans] = useState(null);
+  const [aiAcik, setAiAcik] = useState(false);
   const [tarih, setTarih] = useState("");
   const [saat, setSaat] = useState("");
   const [notMetni, setNotMetni] = useState("");
@@ -46,6 +48,10 @@ export default function ClientDashboard() {
 
   if (aktifSeans) {
     return <SessionRoom randevu={aktifSeans} kapat={() => setAktifSeans(null)} />;
+  }
+
+  if (aiAcik) {
+    return <AiSupportChat kapat={() => setAiAcik(false)} />;
   }
 
   async function randevuOlustur(e) {
@@ -91,6 +97,24 @@ export default function ClientDashboard() {
 
   return (
     <div>
+      <div style={{
+        display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px",
+        padding: "16px 20px", background: "#f4f8ff", border: "1px solid #cce0ff", borderRadius: "8px", marginBottom: "24px"
+      }}>
+        <div>
+          <h4 style={{ margin: "0 0 4px 0" }}>Bir insanla konuşmaya henüz hazır değil misin?</h4>
+          <p style={{ margin: 0, fontSize: "13px", color: "#444" }}>
+            7/24 aktif Yapay Zeka Destek Asistanı ile yargılanmadan sohbet edebilir, içini dökebilirsin.
+          </p>
+        </div>
+        <button
+          onClick={() => setAiAcik(true)}
+          style={{ padding: "10px 18px", cursor: "pointer", background: "#1565c0", color: "#fff", border: "none", borderRadius: "6px", fontWeight: "bold" }}
+        >
+          Yapay Zeka ile Konuş
+        </button>
+      </div>
+
       <h3>Danışan Paneli</h3>
 
       {mesaj && <p style={{ color: "green", fontWeight: "bold" }}>{mesaj}</p>}
