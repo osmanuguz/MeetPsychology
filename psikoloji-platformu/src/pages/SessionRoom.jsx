@@ -23,7 +23,7 @@ const servers = {
   iceCandidatePoolSize: 10,
 };
 
-export default function SessionRoom({ randevu, kapat }) {
+export default function SessionRoom({ randevu, kapat, onSeansBitti }) {
   const { user, userData } = useAuth();
   const isUzman = userData.role === "uzman";
 
@@ -32,24 +32,32 @@ export default function SessionRoom({ randevu, kapat }) {
   const pcRef = useRef(null);
   const localStreamRef = useRef(null);
   const unsubRef = useRef([]);
+  const yonlendirildiRef = useRef(false);
 
   const [cagriDurumu, setCagriDurumu] = useState("hazir");
-  const [seansSonlandi, setSeansSonlandi] = useState(false);
-  const [sonlandiranKisi, setSonlandiranKisi] = useState("");
   const [kameraAcik, setKameraAcik] = useState(true);
   const [mikrofonAcik, setMikrofonAcik] = useState(true);
   const [hata, setHata] = useState("");
   const [bilgi, setBilgi] = useState("");
 
-  // Sadece uzmana özel, danışana kesinlikle yansımayan kalıcı not defteri
+  // Danışana kesinlikle yansımayan, yalnızca uzmana özel kalıcı not defteri
   const privateNoteDocId = `${randevu.uzmanId}_${randevu.danisanId}`;
   const [ozelNotDefteri, setOzelNotDefteri] = useState("");
   const [notKaydediliyor, setNotKaydediliyor] = useState(false);
-  const [bitisNotKutusuAcik, setBitisNotKutusuAcik] = useState(false);
 
   const [mesajlar, setMesajlar] = useState([]);
   const [yeniMesaj, setYeniMesaj] = useState("");
   const mesajSonuRef = useRef(null);
+
+  function anaSayfayaYonlendir(sonlandiranAdi = "") {
+    if (yonlendirildiRef.current) return;
+    yonlendirildiRef.current = true;
+    yerelMedyayiKapat();
+    if (onSeansBitti) {
+      onSeansBitti(randevu, sonlandiranAdi);
+    }
+    kapat();
+  }
 
   // Canlı Mesajları Dinle (serverTimestamp ile sıralı)
   useEffect(() => {
@@ -64,7 +72,7 @@ export default function SessionRoom({ randevu, kapat }) {
     return () => unsub();
   }, [randevu.id]);
 
-  // Sadece uzman için danışana yansımayan özel not defterini canlı dinle
+  // Uzman için danışana yansımayan özel not defterini canlı dinle
   useEffect(() => {
     if (!isUzman) return;
     const noteRef = doc(db, "privateExpertNotes", privateNoteDocId);
@@ -79,19 +87,22 @@ export default function SessionRoom({ randevu, kapat }) {
     return () => unsubNote();
   }, [isUzman, privateNoteDocId]);
 
-  // İki tarafta seans sonlandırıldığında anında haberdar ol
+  // Karşı taraf görüşmeyi sonlandırdığında bu tarafı da otomatik ana sayfaya at
   useEffect(() => {
+    let ilkYukleme = true;
     const callDoc = doc(db, "appointments", randevu.id, "webrtc", "signal");
     const unsubRoom = onSnapshot(callDoc, (snap) => {
-      if (!snap.exists()) return;
+      if (!snap.exists()) {
+        ilkYukleme = false;
+        return;
+      }
       const data = snap.data();
+      if (ilkYukleme) {
+        ilkYukleme = false;
+        return;
+      }
       if (data.status === "ended") {
-        setSeansSonlandi(true);
-        setSonlandiranKisi(data.endedByName || "Bir taraf");
-        yerelMedyayiKapat();
-      } else if (data.status === "active") {
-        setSeansSonlandi(false);
-        setSonlandiranKisi("");
+        anaSayfayaYonlendir(data.endedByName || "Karşı taraf");
       }
     });
     return () => unsubRoom();
@@ -105,7 +116,7 @@ export default function SessionRoom({ randevu, kapat }) {
 
   async function mesajGonder(e) {
     e.preventDefault();
-    if (!yeniMesaj.trim() || seansSonlandi) return;
+    if (!yeniMesaj.trim()) return;
     const metin = yeniMesaj.trim();
     setYeniMesaj("");
     try {
@@ -153,8 +164,6 @@ export default function SessionRoom({ randevu, kapat }) {
   async function seansiBaslat() {
     setHata("");
     setBilgi("");
-    setBitisNotKutusuAcik(false);
-    setSeansSonlandi(false);
     setCagriDurumu("baglaniyor");
     try {
       const pc = await medyaHazirla();
@@ -276,12 +285,6 @@ export default function SessionRoom({ randevu, kapat }) {
   }
 
   async function gorusmeyiBitir() {
-    yerelMedyayiKapat();
-    setSeansSonlandi(true);
-    setSonlandiranKisi(userData.adSoyad);
-    if (isUzman) {
-      setBitisNotKutusuAcik(true);
-    }
     try {
       const callDoc = doc(db, "appointments", randevu.id, "webrtc", "signal");
       await setDoc(
@@ -295,13 +298,13 @@ export default function SessionRoom({ randevu, kapat }) {
         { merge: true }
       );
     } catch (err) {
-      setHata("Seans durumu güncellenemedi: " + err.message);
+      console.error("Seans durumu güncellenemedi:", err);
     }
+    anaSayfayaYonlendir(userData.adSoyad);
   }
 
-  // Danışana hiç yansımayan, yalnızca uzmana özel kalıcı not kaydı
   async function ozelNotKaydet(e) {
-    if (e) e.preventDefault();
+    e.preventDefault();
     if (!isUzman) return;
     setNotKaydediliyor(true);
     setHata("");
@@ -320,8 +323,7 @@ export default function SessionRoom({ randevu, kapat }) {
         },
         { merge: true }
       );
-      setBilgi(`${randevu.danisanAdi} için özel not defteriniz kaydedildi (danışana yansıtılmaz).`);
-      setBitisNotKutusuAcik(false);
+      setBilgi(`${randevu.danisanAdi} için özel not defteriniz kaydedildi.`);
     } catch (err) {
       setHata("Özel not kaydedilemedi: " + err.message);
     } finally {
@@ -367,47 +369,8 @@ export default function SessionRoom({ randevu, kapat }) {
         </button>
       </div>
 
-      {seansSonlandi && (
-        <div className="alert-error" style={{ borderWidth: "1.5px" }}>
-          <strong>Sohbet ve görüşme sonlandırıldı.</strong> ({sonlandiranKisi} tarafından kapatıldı.)
-        </div>
-      )}
-
       {bilgi && <div className="alert-success">{bilgi}</div>}
       {hata && <div className="alert-error">{hata}</div>}
-
-      {/* Görüşme sonu opsiyonel özel not kutusu (yalnızca uzman görür) */}
-      {isUzman && bitisNotKutusuAcik && (
-        <section className="card" style={{ marginBottom: "18px", borderColor: "var(--primary)" }}>
-          <h4 style={{ margin: "0 0 6px", fontSize: "16px", fontWeight: 700, color: "var(--primary)" }}>
-            Görüşme Sonu Özel Not Defteri — {randevu.danisanAdi}
-          </h4>
-          <p style={{ margin: "0 0 12px", fontSize: "13px", color: "var(--text-muted)" }}>
-            Bu not yalnızca size özeldir, silinmez ve danışana kesinlikle yansımaz. İstemezseniz iptal edebilirsiniz.
-          </p>
-          <form onSubmit={ozelNotKaydet} style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-            <textarea
-              rows={3}
-              className="textarea-field"
-              placeholder={`${randevu.danisanAdi} için özel notunuz...`}
-              value={ozelNotDefteri}
-              onChange={(e) => setOzelNotDefteri(e.target.value)}
-            />
-            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-              <button type="submit" disabled={notKaydediliyor} className="btn btn-primary">
-                {notKaydediliyor ? "Kaydediliyor..." : "Notu Kaydet"}
-              </button>
-              <button
-                type="button"
-                onClick={() => setBitisNotKutusuAcik(false)}
-                className="btn btn-secondary"
-              >
-                İptal
-              </button>
-            </div>
-          </form>
-        </section>
-      )}
 
       <div className="session-grid">
         <div className="card" style={{ background: "#171113", color: "#fff", borderColor: "#2c1f24" }}>
@@ -423,13 +386,11 @@ export default function SessionRoom({ randevu, kapat }) {
                 position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center",
                 background: "rgba(11, 8, 9, 0.72)", fontSize: "14.5px", textAlign: "center", padding: "20px", lineHeight: "1.6"
               }}>
-                {seansSonlandi
-                  ? "Sohbet sonlandırıldı."
-                  : cagriDurumu === "hazir"
-                    ? isUzman
-                      ? "Görüntülü görüşmeyi başlatmak için aşağıdaki 'Seansı Başlat' butonuna basın."
-                      : "Uzman seansı başlattığında 'Seansa Katıl' butonuna basın."
-                    : "Karşı tarafın bağlanması bekleniyor..."}
+                {cagriDurumu === "hazir"
+                  ? isUzman
+                    ? "Görüntülü görüşmeyi başlatmak için aşağıdaki 'Seansı Başlat' butonuna basın."
+                    : "Uzman seansı başlattığında 'Seansa Katıl' butonuna basın."
+                  : "Karşı tarafın bağlanması bekleniyor..."}
               </div>
             )}
 
@@ -458,18 +419,11 @@ export default function SessionRoom({ randevu, kapat }) {
           <div style={{ display: "flex", gap: "10px", marginTop: "16px", flexWrap: "wrap" }}>
             {cagriDurumu === "hazir" ? (
               isUzman ? (
-                <>
-                  <button onClick={seansiBaslat} className="btn btn-success">
-                    {seansSonlandi ? "Yeni Seans Başlat" : "Seansı Başlat (Odayı Aç)"}
-                  </button>
-                  {seansSonlandi && !bitisNotKutusuAcik && (
-                    <button onClick={() => setBitisNotKutusuAcik(true)} className="btn btn-secondary">
-                      Özel Not Bırak
-                    </button>
-                  )}
-                </>
+                <button onClick={seansiBaslat} className="btn btn-success">
+                  Seansı Başlat (Odayı Aç)
+                </button>
               ) : (
-                <button onClick={seansaKatil} className="btn btn-light" disabled={seansSonlandi}>
+                <button onClick={seansaKatil} className="btn btn-light">
                   Seansa Katıl
                 </button>
               )
@@ -488,14 +442,14 @@ export default function SessionRoom({ randevu, kapat }) {
             )}
           </div>
 
-          {/* Görüşme sırasında da her an yazılabilen, danışana yansımayan özel not defteri */}
+          {/* Yalnızca uzman için: danışana yansımayan özel not defteri */}
           {isUzman && (
             <div className="card-soft" style={{ marginTop: "18px", background: "#21181b", borderColor: "#35262c", color: "#fff" }}>
               <div style={{ fontWeight: 700, fontSize: "14px", marginBottom: "4px" }}>
                 Özel Not Defteri — {randevu.danisanAdi} (Danışana Yansımaz)
               </div>
               <p style={{ margin: "0 0 10px", fontSize: "12.5px", color: "rgba(255,255,255,0.75)" }}>
-                Bu hastaya özel notlarınız kalıcı olarak saklanır, silinmez ve danışan ekranında görünmez.
+                Bu hastaya özel klinik notlarınız kalıcı olarak saklanır, silinmez ve danışana gösterilmez.
               </p>
               <form onSubmit={ozelNotKaydet} style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
                 <textarea
@@ -551,19 +505,6 @@ export default function SessionRoom({ randevu, kapat }) {
                 );
               })
             )}
-            {seansSonlandi && (
-              <div style={{
-                textAlign: "center",
-                fontSize: "12px",
-                fontWeight: 700,
-                color: "var(--danger-text)",
-                background: "var(--danger-bg)",
-                padding: "8px 12px",
-                borderRadius: "8px",
-              }}>
-                Sohbet sonlandırıldı.
-              </div>
-            )}
             <div ref={mesajSonuRef} />
           </div>
 
@@ -571,12 +512,11 @@ export default function SessionRoom({ randevu, kapat }) {
             <input
               type="text"
               className="input-field"
-              placeholder={seansSonlandi ? "Sohbet sonlandırıldı" : "Mesaj yazın..."}
+              placeholder="Mesaj yazın..."
               value={yeniMesaj}
               onChange={(e) => setYeniMesaj(e.target.value)}
-              disabled={seansSonlandi}
             />
-            <button type="submit" className="btn btn-primary" disabled={seansSonlandi}>
+            <button type="submit" className="btn btn-primary">
               Gönder
             </button>
           </form>
