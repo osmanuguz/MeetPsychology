@@ -33,14 +33,18 @@ export default function SessionRoom({ randevu, kapat, onSeansBitti }) {
   const localStreamRef = useRef(null);
   const unsubRef = useRef([]);
   const yonlendirildiRef = useRef(false);
+  const sonlandirmaBasladiRef = useRef(false);
 
   const [cagriDurumu, setCagriDurumu] = useState("hazir");
+  const [seansSonlandi, setSeansSonlandi] = useState(false);
+  const [sonlandiranKisi, setSonlandiranKisi] = useState("");
+  const [kalanSaniye, setKalanSaniye] = useState(3);
   const [kameraAcik, setKameraAcik] = useState(true);
   const [mikrofonAcik, setMikrofonAcik] = useState(true);
   const [hata, setHata] = useState("");
   const [bilgi, setBilgi] = useState("");
 
-  // Danışana kesinlikle yansımayan, yalnızca uzmana özel kalıcı not defteri
+  // Yalnızca uzmana özel, danışana kesinlikle yansımayan kalıcı not defteri
   const privateNoteDocId = `${randevu.uzmanId}_${randevu.danisanId}`;
   const [ozelNotDefteri, setOzelNotDefteri] = useState("");
   const [notKaydediliyor, setNotKaydediliyor] = useState(false);
@@ -49,15 +53,42 @@ export default function SessionRoom({ randevu, kapat, onSeansBitti }) {
   const [yeniMesaj, setYeniMesaj] = useState("");
   const mesajSonuRef = useRef(null);
 
-  function anaSayfayaYonlendir(sonlandiranAdi = "") {
+  function danisanAnaEkranaDon() {
     if (yonlendirildiRef.current) return;
     yonlendirildiRef.current = true;
     yerelMedyayiKapat();
     if (onSeansBitti) {
-      onSeansBitti(randevu, sonlandiranAdi);
+      onSeansBitti(randevu, sonlandiranKisi);
     }
     kapat();
   }
+
+  function sonlandirmayiIsle(sonlandiranAdi = "") {
+    if (sonlandirmaBasladiRef.current) return;
+    sonlandirmaBasladiRef.current = true;
+    yerelMedyayiKapat();
+    setSeansSonlandi(true);
+    setSonlandiranKisi(sonlandiranAdi);
+    if (!isUzman) {
+      setKalanSaniye(3);
+    }
+  }
+
+  // Danışan için 3 saniyelik geri sayım ve otomatik ana ekrana dönüş
+  useEffect(() => {
+    if (isUzman || !seansSonlandi) return;
+
+    if (kalanSaniye <= 0) {
+      danisanAnaEkranaDon();
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      setKalanSaniye((prev) => prev - 1);
+    }, 1000);
+
+    return () => clearTimeout(timer);
+  }, [isUzman, seansSonlandi, kalanSaniye]);
 
   // Canlı Mesajları Dinle (serverTimestamp ile sıralı)
   useEffect(() => {
@@ -87,7 +118,7 @@ export default function SessionRoom({ randevu, kapat, onSeansBitti }) {
     return () => unsubNote();
   }, [isUzman, privateNoteDocId]);
 
-  // Karşı taraf görüşmeyi sonlandırdığında bu tarafı da otomatik ana sayfaya at
+  // Karşı taraf görüşmeyi sonlandırdığında dinle
   useEffect(() => {
     let ilkYukleme = true;
     const callDoc = doc(db, "appointments", randevu.id, "webrtc", "signal");
@@ -102,7 +133,11 @@ export default function SessionRoom({ randevu, kapat, onSeansBitti }) {
         return;
       }
       if (data.status === "ended") {
-        anaSayfayaYonlendir(data.endedByName || "Karşı taraf");
+        sonlandirmayiIsle(data.endedByName || "Karşı taraf");
+      } else if (data.status === "active") {
+        sonlandirmaBasladiRef.current = false;
+        setSeansSonlandi(false);
+        setSonlandiranKisi("");
       }
     });
     return () => unsubRoom();
@@ -116,7 +151,7 @@ export default function SessionRoom({ randevu, kapat, onSeansBitti }) {
 
   async function mesajGonder(e) {
     e.preventDefault();
-    if (!yeniMesaj.trim()) return;
+    if (!yeniMesaj.trim() || seansSonlandi) return;
     const metin = yeniMesaj.trim();
     setYeniMesaj("");
     try {
@@ -164,6 +199,8 @@ export default function SessionRoom({ randevu, kapat, onSeansBitti }) {
   async function seansiBaslat() {
     setHata("");
     setBilgi("");
+    sonlandirmaBasladiRef.current = false;
+    setSeansSonlandi(false);
     setCagriDurumu("baglaniyor");
     try {
       const pc = await medyaHazirla();
@@ -219,6 +256,7 @@ export default function SessionRoom({ randevu, kapat, onSeansBitti }) {
   async function seansaKatil() {
     setHata("");
     setBilgi("");
+    sonlandirmaBasladiRef.current = false;
     setCagriDurumu("baglaniyor");
     try {
       const callDoc = doc(db, "appointments", randevu.id, "webrtc", "signal");
@@ -300,7 +338,7 @@ export default function SessionRoom({ randevu, kapat, onSeansBitti }) {
     } catch (err) {
       console.error("Seans durumu güncellenemedi:", err);
     }
-    anaSayfayaYonlendir(userData.adSoyad);
+    sonlandirmayiIsle(userData.adSoyad);
   }
 
   async function ozelNotKaydet(e) {
@@ -360,14 +398,51 @@ export default function SessionRoom({ randevu, kapat, onSeansBitti }) {
         </div>
         <button
           onClick={() => {
-            yerelMedyayiKapat();
-            kapat();
+            if (!isUzman && seansSonlandi) {
+              danisanAnaEkranaDon();
+            } else {
+              yerelMedyayiKapat();
+              kapat();
+            }
           }}
           className="btn btn-secondary"
         >
           Panele Dön
         </button>
       </div>
+
+      {/* Danışan ekranı: Görüşme sonlandırıldı + 3 sn geri sayım + Ana Ekrana Dön butonu */}
+      {!isUzman && seansSonlandi && (
+        <div
+          className="card"
+          style={{
+            marginBottom: "18px",
+            borderColor: "#f3c6cd",
+            background: "var(--danger-bg)",
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "flex-start",
+            gap: "10px",
+          }}
+        >
+          <div style={{ color: "var(--danger-text)", fontSize: "15px", fontWeight: 700 }}>
+            Görüşme sonlandırıldı.
+          </div>
+          <div style={{ color: "var(--text-muted)", fontSize: "13px" }}>
+            <strong>{kalanSaniye}</strong> saniye içinde otomatik olarak ana ekrana yönlendirileceksiniz...
+          </div>
+          <button onClick={danisanAnaEkranaDon} className="btn btn-primary">
+            Ana Ekrana Dön
+          </button>
+        </div>
+      )}
+
+      {/* Uzman ekranı: Aynı yerde kalır, sadece bilgi görür */}
+      {isUzman && seansSonlandi && (
+        <div className="alert-error" style={{ borderWidth: "1.5px" }}>
+          <strong>Görüşme sonlandırıldı.</strong> ({sonlandiranKisi} tarafından kapatıldı.) İsterseniz notlarınızı tamamlayıp panele dönebilirsiniz.
+        </div>
+      )}
 
       {bilgi && <div className="alert-success">{bilgi}</div>}
       {hata && <div className="alert-error">{hata}</div>}
@@ -383,14 +458,30 @@ export default function SessionRoom({ randevu, kapat, onSeansBitti }) {
             />
             {cagriDurumu !== "bagli" && (
               <div style={{
-                position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center",
-                background: "rgba(11, 8, 9, 0.72)", fontSize: "14.5px", textAlign: "center", padding: "20px", lineHeight: "1.6"
+                position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
+                gap: "10px", background: "rgba(11, 8, 9, 0.78)", fontSize: "14.5px", textAlign: "center", padding: "20px", lineHeight: "1.6"
               }}>
-                {cagriDurumu === "hazir"
-                  ? isUzman
+                {seansSonlandi ? (
+                  !isUzman ? (
+                    <>
+                      <div style={{ fontWeight: 700, fontSize: "16px" }}>Görüşme sonlandırıldı.</div>
+                      <div style={{ fontSize: "13px", opacity: 0.85 }}>
+                        {kalanSaniye} saniye içinde ana ekrana dönülüyor...
+                      </div>
+                      <button onClick={danisanAnaEkranaDon} className="btn btn-light">
+                        Ana Ekrana Dön
+                      </button>
+                    </>
+                  ) : (
+                    <div style={{ fontWeight: 700 }}>Görüşme sonlandırıldı.</div>
+                  )
+                ) : cagriDurumu === "hazir" ? (
+                  isUzman
                     ? "Görüntülü görüşmeyi başlatmak için aşağıdaki 'Seansı Başlat' butonuna basın."
                     : "Uzman seansı başlattığında 'Seansa Katıl' butonuna basın."
-                  : "Karşı tarafın bağlanması bekleniyor..."}
+                ) : (
+                  "Karşı tarafın bağlanması bekleniyor..."
+                )}
               </div>
             )}
 
@@ -420,10 +511,10 @@ export default function SessionRoom({ randevu, kapat, onSeansBitti }) {
             {cagriDurumu === "hazir" ? (
               isUzman ? (
                 <button onClick={seansiBaslat} className="btn btn-success">
-                  Seansı Başlat (Odayı Aç)
+                  {seansSonlandi ? "Yeni Seans Başlat" : "Seansı Başlat (Odayı Aç)"}
                 </button>
               ) : (
-                <button onClick={seansaKatil} className="btn btn-light">
+                <button onClick={seansaKatil} className="btn btn-light" disabled={seansSonlandi}>
                   Seansa Katıl
                 </button>
               )
@@ -505,6 +596,19 @@ export default function SessionRoom({ randevu, kapat, onSeansBitti }) {
                 );
               })
             )}
+            {seansSonlandi && (
+              <div style={{
+                textAlign: "center",
+                fontSize: "12px",
+                fontWeight: 700,
+                color: "var(--danger-text)",
+                background: "var(--danger-bg)",
+                padding: "8px 12px",
+                borderRadius: "8px",
+              }}>
+                Görüşme sonlandırıldı.
+              </div>
+            )}
             <div ref={mesajSonuRef} />
           </div>
 
@@ -512,11 +616,12 @@ export default function SessionRoom({ randevu, kapat, onSeansBitti }) {
             <input
               type="text"
               className="input-field"
-              placeholder="Mesaj yazın..."
+              placeholder={seansSonlandi ? "Görüşme sonlandırıldı" : "Mesaj yazın..."}
               value={yeniMesaj}
               onChange={(e) => setYeniMesaj(e.target.value)}
+              disabled={seansSonlandi}
             />
-            <button type="submit" className="btn btn-primary">
+            <button type="submit" className="btn btn-primary" disabled={seansSonlandi}>
               Gönder
             </button>
           </form>

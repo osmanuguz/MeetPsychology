@@ -1,5 +1,16 @@
 import { useEffect, useState } from "react";
-import { collection, query, where, getDocs, addDoc, onSnapshot } from "firebase/firestore";
+import {
+  collection,
+  query,
+  where,
+  getDocs,
+  addDoc,
+  onSnapshot,
+  doc,
+  updateDoc,
+  getDoc,
+  serverTimestamp,
+} from "firebase/firestore";
 import { db } from "../firebase";
 import { useAuth } from "../context/AuthContext";
 import MediaPermissionCheck from "../components/MediaPermissionCheck";
@@ -18,6 +29,12 @@ export default function ClientDashboard() {
   const [notMetni, setNotMetni] = useState("");
   const [mesaj, setMesaj] = useState("");
   const [hata, setHata] = useState("");
+
+  // Görüşme sonu puanlama modalı
+  const [puanlanacakSeans, setPuanlanacakSeans] = useState(null);
+  const [secilenPuan, setSecilenPuan] = useState(5);
+  const [puanYorumu, setPuanYorumu] = useState("");
+  const [puanGonderiliyor, setPuanGonderiliyor] = useState(false);
 
   async function uzmanlariYukle() {
     try {
@@ -55,9 +72,64 @@ export default function ClientDashboard() {
     return () => unsub();
   }, [user.uid]);
 
+  function seansBitisiniYakala(bitenRandevu) {
+    setMesaj("Görüşme sonlandırıldı.");
+    if (!bitenRandevu?.danisanPuani) {
+      setSecilenPuan(5);
+      setPuanYorumu("");
+      setPuanlanacakSeans(bitenRandevu);
+    }
+  }
+
+  async function puanlamayiKaydet(e) {
+    e.preventDefault();
+    if (!puanlanacakSeans) return;
+    setPuanGonderiliyor(true);
+    setHata("");
+
+    try {
+      await updateDoc(doc(db, "appointments", puanlanacakSeans.id), {
+        danisanPuani: secilenPuan,
+        danisanYorumu: puanYorumu.trim(),
+        puanlanmaTarihi: serverTimestamp(),
+      });
+
+      const uzmanRef = doc(db, "users", puanlanacakSeans.uzmanId);
+      const uzmanSnap = await getDoc(uzmanRef);
+      if (uzmanSnap.exists()) {
+        const uData = uzmanSnap.data();
+        const eskiSayi = Number(uData.degerlendirmeSayisi || 0);
+        const eskiOrtalama = Number(uData.ortalamaPuan || 0);
+        const yeniSayi = eskiSayi + 1;
+        const yeniOrtalama = Number(
+          (((eskiOrtalama * eskiSayi) + secilenPuan) / yeniSayi).toFixed(1)
+        );
+
+        await updateDoc(uzmanRef, {
+          ortalamaPuan: yeniOrtalama,
+          degerlendirmeSayisi: yeniSayi,
+        });
+      }
+
+      setMesaj(`${puanlanacakSeans.uzmanAdi} için ${secilenPuan}/5 puanınız kaydedildi. Teşekkür ederiz!`);
+      setPuanlanacakSeans(null);
+      await uzmanlariYukle();
+    } catch (err) {
+      setHata("Puan kaydedilemedi: " + err.message);
+    } finally {
+      setPuanGonderiliyor(false);
+    }
+  }
+
   if (aktifSeans) {
     const guncelSeans = randevular.find((item) => item.id === aktifSeans.id) || aktifSeans;
-    return <SessionRoom randevu={guncelSeans} kapat={() => setAktifSeans(null)} />;
+    return (
+      <SessionRoom
+        randevu={guncelSeans}
+        kapat={() => setAktifSeans(null)}
+        onSeansBitti={seansBitisiniYakala}
+      />
+    );
   }
 
   if (aiAcik) {
@@ -84,8 +156,6 @@ export default function ClientDashboard() {
         tarih,
         saat,
         not: notMetni.trim(),
-        uzmanNotu: "",
-        danisanNotu: "",
         status: "bekliyor",
         olusturulmaTarihi: new Date().toISOString(),
       });
@@ -108,6 +178,63 @@ export default function ClientDashboard() {
 
   return (
     <div>
+      {/* Görüşme sonu puanlama modalı */}
+      {puanlanacakSeans && (
+        <div style={{
+          position: "fixed", inset: 0, backgroundColor: "rgba(31, 23, 26, 0.65)",
+          display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1100, padding: "16px"
+        }}>
+          <div className="card" style={{ maxWidth: "460px", width: "100%", borderColor: "var(--primary)" }}>
+            <h3 className="section-title" style={{ marginTop: 0, marginBottom: "6px", color: "var(--primary)" }}>
+              Görüşmeyi Puanlayın
+            </h3>
+            <p style={{ margin: "0 0 16px", fontSize: "13.5px", color: "var(--text-muted)", lineHeight: "1.5" }}>
+              <strong>{puanlanacakSeans.uzmanAdi}</strong> ile gerçekleştirdiğiniz görüşmeyi 1 ile 5 arasında değerlendirin.
+            </p>
+
+            <form onSubmit={puanlamayiKaydet} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+              <div style={{ display: "flex", gap: "8px", justifyContent: "center" }}>
+                {[1, 2, 3, 4, 5].map((puan) => {
+                  const secili = secilenPuan === puan;
+                  return (
+                    <button
+                      key={puan}
+                      type="button"
+                      onClick={() => setSecilenPuan(puan)}
+                      className={secili ? "btn btn-primary" : "btn btn-secondary"}
+                      style={{ flex: 1, padding: "10px 6px", fontSize: "15px", fontWeight: 800 }}
+                    >
+                      {puan} ★
+                    </button>
+                  );
+                })}
+              </div>
+
+              <textarea
+                rows={3}
+                className="textarea-field"
+                placeholder="Görüşme hakkındaki düşünceniz (isteğe bağlı)..."
+                value={puanYorumu}
+                onChange={(e) => setPuanYorumu(e.target.value)}
+              />
+
+              <div style={{ display: "flex", gap: "8px" }}>
+                <button type="submit" disabled={puanGonderiliyor} className="btn btn-primary" style={{ flex: 1 }}>
+                  {puanGonderiliyor ? "Gönderiliyor..." : "Puanı Gönder"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPuanlanacakSeans(null)}
+                  className="btn btn-secondary"
+                >
+                  Atla
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       <div className="ai-banner">
         <div>
           <h4>Bir insanla konuşmaya henüz hazır değil misin?</h4>
@@ -140,7 +267,14 @@ export default function ClientDashboard() {
                 <p className="expert-spec">{u.uzmanlik || "Uzman"}</p>
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-                <span className="score-tag">Yeterlilik: {u.sinavPuani ?? "-"} / 100</span>
+                <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                  <span className="score-tag">Yeterlilik: {u.sinavPuani ?? "-"} / 100</span>
+                  {u.degerlendirmeSayisi > 0 && (
+                    <span className="score-tag" style={{ background: "#fff6e5", color: "#9a5b00" }}>
+                      ★ {u.ortalamaPuan} / 5 ({u.degerlendirmeSayisi})
+                    </span>
+                  )}
+                </div>
                 <button
                   onClick={() => {
                     setSeciliUzman(u);
@@ -227,8 +361,7 @@ export default function ClientDashboard() {
                   <th>Uzman</th>
                   <th>Tarih / Saat</th>
                   <th>Not</th>
-                  <th>Uzman Notu</th>
-                  <th>Kişisel Notum</th>
+                  <th>Değerlendirme</th>
                   <th>Durum</th>
                   <th>Seans</th>
                 </tr>
@@ -239,8 +372,26 @@ export default function ClientDashboard() {
                     <td style={{ fontWeight: 700 }}>{r.uzmanAdi}</td>
                     <td>{r.tarih} — {r.saat}</td>
                     <td>{r.not || "-"}</td>
-                    <td style={{ maxWidth: "240px", fontSize: "13px" }}>{r.uzmanNotu || "-"}</td>
-                    <td style={{ maxWidth: "240px", fontSize: "13px" }}>{r.danisanNotu || "-"}</td>
+                    <td>
+                      {r.danisanPuani ? (
+                        <span style={{ fontWeight: 700, color: "#9a5b00" }}>
+                          {r.danisanPuani} / 5 ★
+                        </span>
+                      ) : r.status === "onaylandi" ? (
+                        <button
+                          onClick={() => {
+                            setSecilenPuan(5);
+                            setPuanYorumu("");
+                            setPuanlanacakSeans(r);
+                          }}
+                          className="btn btn-secondary btn-sm"
+                        >
+                          Puanla
+                        </button>
+                      ) : (
+                        "-"
+                      )}
+                    </td>
                     <td>
                       <span className={`status-pill status-${r.status}`}>
                         {durumEtiketi[r.status] || r.status}
