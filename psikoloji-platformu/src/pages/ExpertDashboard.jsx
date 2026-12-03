@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   collection,
   query,
@@ -13,6 +13,7 @@ import {
 } from "firebase/firestore";
 import { db } from "../firebase";
 import { useAuth } from "../context/AuthContext";
+import { useToast } from "../context/ToastContext";
 import MediaPermissionCheck from "../components/MediaPermissionCheck";
 import SessionRoom from "./SessionRoom";
 
@@ -24,10 +25,13 @@ const VARSAYILAN_SAATLER = [
 
 export default function ExpertDashboard() {
   const { user, userData, refreshUserData } = useAuth();
+  const { bildirimGoster } = useToast();
   const [randevular, setRandevular] = useState([]);
   const [aktifSeans, setAktifSeans] = useState(null);
   const [mesaj, setMesaj] = useState("");
   const [hata, setHata] = useState("");
+  const bilinenRandevularRef = useRef(new Set());
+  const ilkRandevuYuklemesiRef = useRef(true);
 
   // Müsaitlik Saatleri (Slot Yönetimi)
   const [musaitSaatler, setMusaitSaatler] = useState(
@@ -52,6 +56,22 @@ export default function ExpertDashboard() {
       (snap) => {
         const liste = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
         liste.sort((a, b) => (b.olusturulmaTarihi || "").localeCompare(a.olusturulmaTarihi || ""));
+
+        if (ilkRandevuYuklemesiRef.current) {
+          liste.forEach((r) => bilinenRandevularRef.current.add(r.id));
+          ilkRandevuYuklemesiRef.current = false;
+        } else {
+          liste.forEach((r) => {
+            if (!bilinenRandevularRef.current.has(r.id)) {
+              bilinenRandevularRef.current.add(r.id);
+              bildirimGoster(
+                `Yeni randevu talebi: ${r.danisanAdi} (${r.tarih} — ${r.saat})`,
+                { tip: "info" }
+              );
+            }
+          });
+        }
+
         setRandevular(liste);
       },
       (err) => {
@@ -59,7 +79,7 @@ export default function ExpertDashboard() {
       }
     );
     return () => unsub();
-  }, [user.uid]);
+  }, [user.uid, bildirimGoster]);
 
   function saatToggle(saat) {
     setMusaitSaatler((prev) => {

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { AuthProvider, useAuth } from "./context/AuthContext";
+import { ToastProvider } from "./context/ToastContext";
 import AuthPage from "./pages/AuthPage";
 import ExamPage from "./pages/ExamPage";
 import AdminPanel from "./pages/AdminPanel";
@@ -92,7 +93,9 @@ function AnaYonlendirici() {
 export default function App() {
   return (
     <AuthProvider>
-      <AnaYonlendirici />
+      <ToastProvider>
+        <AnaYonlendirici />
+      </ToastProvider>
     </AuthProvider>
   );
 }

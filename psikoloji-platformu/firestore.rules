@@ -1,0 +1,105 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "admin";
+    }
+
+    function isExpert() {
+      return isSignedIn() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "uzman";
+    }
+
+    // Kullanıcı profilleri
+    match /users/{uid} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && request.auth.uid == uid;
+      allow update: if isSignedIn() && (
+        request.auth.uid == uid ||
+        isAdmin() ||
+        // Danışan puanlama yaptığında yalnızca uzman ortalama puan alanlarını güncelleyebilir
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['ortalamaPuan', 'degerlendirmeSayisi'])
+      );
+      allow delete: if isAdmin();
+    }
+
+    // Yalnızca ilgili uzmana özel, danışana kesinlikle kapalı klinik not defteri
+    match /privateExpertNotes/{noteId} {
+      allow read: if isSignedIn() && (
+        (resource == null && noteId.matches('^' + request.auth.uid + '_.*')) ||
+        (resource != null && resource.data.uzmanId == request.auth.uid)
+      );
+      allow create: if isSignedIn() &&
+        noteId.matches('^' + request.auth.uid + '_.*') &&
+        request.resource.data.uzmanId == request.auth.uid;
+      allow update: if isSignedIn() &&
+        resource.data.uzmanId == request.auth.uid &&
+        request.resource.data.uzmanId == request.auth.uid;
+      allow delete: if isSignedIn() &&
+        resource.data.uzmanId == request.auth.uid;
+    }
+
+    // Randevular ve seans odası alt koleksiyonları
+    match /appointments/{appointmentId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() &&
+        request.resource.data.danisanId == request.auth.uid;
+      allow update: if isSignedIn() && (
+        resource.data.danisanId == request.auth.uid ||
+        resource.data.uzmanId == request.auth.uid ||
+        isAdmin()
+      );
+      allow delete: if isAdmin();
+
+      function isParticipant() {
+        let appt = get(/databases/$(database)/documents/appointments/$(appointmentId)).data;
+        return isSignedIn() && (
+          appt.danisanId == request.auth.uid ||
+          appt.uzmanId == request.auth.uid
+        );
+      }
+
+      // Seans içi mesajlar (yalnızca randevunun tarafları)
+      match /messages/{messageId} {
+        allow read, create: if isParticipant();
+        allow update, delete: if false;
+      }
+
+      // WebRTC sinyal verileri ve ICE adayları (yalnızca randevunun tarafları)
+      match /webrtc/{docId} {
+        allow read, write: if isParticipant();
+
+        match /{subCollection}/{candidateId} {
+          allow read, write: if isParticipant();
+        }
+      }
+    }
+
+    // Günlük duygu durumu kayıtları (danışanın kendisi + paylaşım açıksa uzman)
+    match /moodLogs/{logId} {
+      allow read: if isSignedIn() && (
+        (resource == null && logId.matches('^' + request.auth.uid + '_.*')) ||
+        (resource != null && resource.data.danisanId == request.auth.uid) ||
+        (resource != null && isExpert() && resource.data.uzmanlaPaylas != false)
+      );
+      allow create, update: if isSignedIn() &&
+        logId.matches('^' + request.auth.uid + '_.*') &&
+        request.resource.data.danisanId == request.auth.uid;
+      allow delete: if isSignedIn() &&
+        resource.data.danisanId == request.auth.uid;
+    }
+
+    // Yapay zeka destek sohbet geçmişi (yalnızca kullanıcının kendisine özel)
+    match /aiChats/{uid} {
+      allow read, write: if isSignedIn() && request.auth.uid == uid;
+    }
+  }
+}

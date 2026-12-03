@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   collection,
   query,
@@ -13,6 +13,7 @@ import {
 } from "firebase/firestore";
 import { db } from "../firebase";
 import { useAuth } from "../context/AuthContext";
+import { useToast } from "../context/ToastContext";
 import MediaPermissionCheck from "../components/MediaPermissionCheck";
 import MoodTracker from "../components/MoodTracker";
 import SessionRoom from "./SessionRoom";
@@ -22,11 +23,14 @@ const VARSAYILAN_UZMAN_SAATLERI = ["10:00", "11:00", "14:00", "15:00", "16:00"];
 
 export default function ClientDashboard() {
   const { user, userData } = useAuth();
+  const { bildirimGoster } = useToast();
   const [uzmanlar, setUzmanlar] = useState([]);
   const [randevular, setRandevular] = useState([]);
   const [seciliUzman, setSeciliUzman] = useState(null);
   const [aktifSeans, setAktifSeans] = useState(null);
   const [aiAcik, setAiAcik] = useState(false);
+  const randevuDurumlariRef = useRef(new Map());
+  const ilkRandevuYuklemesiRef = useRef(true);
 
   const [tarih, setTarih] = useState("");
   const [saat, setSaat] = useState("");
@@ -77,6 +81,30 @@ export default function ClientDashboard() {
       (randevuSnap) => {
         const liste = randevuSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
         liste.sort((a, b) => (b.olusturulmaTarihi || "").localeCompare(a.olusturulmaTarihi || ""));
+
+        if (ilkRandevuYuklemesiRef.current) {
+          liste.forEach((r) => randevuDurumlariRef.current.set(r.id, r.status));
+          ilkRandevuYuklemesiRef.current = false;
+        } else {
+          liste.forEach((r) => {
+            const oncekiDurum = randevuDurumlariRef.current.get(r.id);
+            if (oncekiDurum && oncekiDurum !== r.status) {
+              if (r.status === "onaylandi") {
+                bildirimGoster(
+                  `${r.uzmanAdi} randevunuzu onayladı! (${r.tarih} — ${r.saat})`,
+                  { tip: "success" }
+                );
+              } else if (r.status === "iptal") {
+                bildirimGoster(
+                  `${r.uzmanAdi} ile olan randevunuz iptal edildi (${r.tarih} — ${r.saat}).`,
+                  { tip: "danger" }
+                );
+              }
+            }
+            randevuDurumlariRef.current.set(r.id, r.status);
+          });
+        }
+
         setRandevular(liste);
       },
       (err) => {
@@ -85,7 +113,7 @@ export default function ClientDashboard() {
     );
 
     return () => unsub();
-  }, [user.uid]);
+  }, [user.uid, bildirimGoster]);
 
   // Seçili uzman ve tarih için dolu saatleri kontrol et
   useEffect(() => {
