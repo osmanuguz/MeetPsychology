@@ -44,6 +44,10 @@ export default function SessionRoom({ randevu, kapat, onSeansBitti }) {
   const [kalanSaniye, setKalanSaniye] = useState(3);
   const [kameraAcik, setKameraAcik] = useState(true);
   const [mikrofonAcik, setMikrofonAcik] = useState(true);
+  const [kameralar, setKameralar] = useState([]);
+  const [mikrofonlar, setMikrofonlar] = useState([]);
+  const [seciliKameraId, setSeciliKameraId] = useState("");
+  const [seciliMikrofonId, setSeciliMikrofonId] = useState("");
   const [hata, setHata] = useState("");
   const [bilgi, setBilgi] = useState("");
 
@@ -166,6 +170,17 @@ export default function SessionRoom({ randevu, kapat, onSeansBitti }) {
   }, [randevu.id]);
 
   useEffect(() => {
+    async function cihazlariListele() {
+      if (!navigator.mediaDevices?.enumerateDevices) return;
+      try {
+        const list = await navigator.mediaDevices.enumerateDevices();
+        setKameralar(list.filter((d) => d.kind === "videoinput"));
+        setMikrofonlar(list.filter((d) => d.kind === "audioinput"));
+      } catch {
+        // İzin öncesi cihaz listesi alınamazsa sessizce geç
+      }
+    }
+    cihazlariListele();
     return () => {
       yerelMedyayiKapat();
     };
@@ -190,10 +205,25 @@ export default function SessionRoom({ randevu, kapat, onSeansBitti }) {
   }
 
   async function medyaHazirla() {
-    const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+    const kisitlar = {
+      video: seciliKameraId ? { deviceId: { exact: seciliKameraId } } : true,
+      audio: seciliMikrofonId ? { deviceId: { exact: seciliMikrofonId } } : true,
+    };
+    const stream = await navigator.mediaDevices.getUserMedia(kisitlar);
     localStreamRef.current = stream;
     if (localVideoRef.current) {
       localVideoRef.current.srcObject = stream;
+    }
+
+    // İzin sonrası cihaz etiketlerini tazele
+    if (navigator.mediaDevices?.enumerateDevices) {
+      navigator.mediaDevices
+        .enumerateDevices()
+        .then((list) => {
+          setKameralar(list.filter((d) => d.kind === "videoinput"));
+          setMikrofonlar(list.filter((d) => d.kind === "audioinput"));
+        })
+        .catch(() => {});
     }
 
     const pc = new RTCPeerConnection(servers);
@@ -429,6 +459,70 @@ export default function SessionRoom({ randevu, kapat, onSeansBitti }) {
     setMikrofonAcik(!mikrofonAcik);
   }
 
+  async function kameraCihaziSec(yeniDeviceId) {
+    setSeciliKameraId(yeniDeviceId);
+    if (!localStreamRef.current) return;
+    try {
+      const yeniStream = await navigator.mediaDevices.getUserMedia({
+        video: yeniDeviceId ? { deviceId: { exact: yeniDeviceId } } : true,
+      });
+      const yeniVideoTrack = yeniStream.getVideoTracks()[0];
+      if (!yeniVideoTrack) return;
+      yeniVideoTrack.enabled = kameraAcik;
+
+      if (pcRef.current) {
+        const sender = pcRef.current.getSenders().find((s) => s.track?.kind === "video");
+        if (sender) await sender.replaceTrack(yeniVideoTrack);
+      }
+
+      localStreamRef.current.getVideoTracks().forEach((eski) => {
+        localStreamRef.current.removeTrack(eski);
+        eski.stop();
+      });
+      localStreamRef.current.addTrack(yeniVideoTrack);
+      if (localVideoRef.current) {
+        localVideoRef.current.srcObject = localStreamRef.current;
+      }
+    } catch (err) {
+      setHata("Kamera değiştirilemedi: " + err.message);
+    }
+  }
+
+  async function mikrofonCihaziSec(yeniDeviceId) {
+    setSeciliMikrofonId(yeniDeviceId);
+    if (!localStreamRef.current) return;
+    try {
+      const yeniStream = await navigator.mediaDevices.getUserMedia({
+        audio: yeniDeviceId ? { deviceId: { exact: yeniDeviceId } } : true,
+      });
+      const yeniAudioTrack = yeniStream.getAudioTracks()[0];
+      if (!yeniAudioTrack) return;
+      yeniAudioTrack.enabled = mikrofonAcik;
+
+      if (pcRef.current) {
+        const sender = pcRef.current.getSenders().find((s) => s.track?.kind === "audio");
+        if (sender) await sender.replaceTrack(yeniAudioTrack);
+      }
+
+      localStreamRef.current.getAudioTracks().forEach((eski) => {
+        localStreamRef.current.removeTrack(eski);
+        eski.stop();
+      });
+      localStreamRef.current.addTrack(yeniAudioTrack);
+    } catch (err) {
+      setHata("Mikrofon değiştirilemedi: " + err.message);
+    }
+  }
+
+  async function baglantiyiYenile() {
+    yerelMedyayiKapat();
+    if (isUzman) {
+      await seansiBaslat();
+    } else {
+      await seansaKatil();
+    }
+  }
+
   const sonBesDakika = gecenSaniye >= SEANS_HEDEF_SANIYE - 300 && gecenSaniye < SEANS_HEDEF_SANIYE;
   const sureDoldu = gecenSaniye >= SEANS_HEDEF_SANIYE;
 
@@ -613,12 +707,63 @@ export default function SessionRoom({ randevu, kapat, onSeansBitti }) {
                 <button onClick={kameraDegistir} className="btn btn-secondary">
                   {kameraAcik ? "Kamerayı Kapat" : "Kamerayı Aç"}
                 </button>
+                <button type="button" onClick={baglantiyiYenile} className="btn btn-secondary">
+                  🔄 Bağlantıyı Yenile
+                </button>
                 <button onClick={gorusmeyiBitir} className="btn btn-danger">
                   Görüşmeyi Bitir
                 </button>
               </>
             )}
           </div>
+
+          {/* Kamera ve Mikrofon Cihaz Seçimi */}
+          {(kameralar.length > 1 || mikrofonlar.length > 1) && (
+            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginTop: "12px" }}>
+              {kameralar.length > 1 && (
+                <select
+                  className="input-field"
+                  value={seciliKameraId}
+                  onChange={(e) => kameraCihaziSec(e.target.value)}
+                  style={{ flex: "1 1 180px", background: "#21181b", color: "#fff", borderColor: "#3d2d33", padding: "7px 10px", fontSize: "12.5px" }}
+                >
+                  <option value="">Varsayılan Kamera</option>
+                  {kameralar.map((k, idx) => (
+                    <option key={k.deviceId || idx} value={k.deviceId}>
+                      🎥 {k.label || `Kamera ${idx + 1}`}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {mikrofonlar.length > 1 && (
+                <select
+                  className="input-field"
+                  value={seciliMikrofonId}
+                  onChange={(e) => mikrofonCihaziSec(e.target.value)}
+                  style={{ flex: "1 1 180px", background: "#21181b", color: "#fff", borderColor: "#3d2d33", padding: "7px 10px", fontSize: "12.5px" }}
+                >
+                  <option value="">Varsayılan Mikrofon</option>
+                  {mikrofonlar.map((m, idx) => (
+                    <option key={m.deviceId || idx} value={m.deviceId}>
+                      🎙️ {m.label || `Mikrofon ${idx + 1}`}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+          )}
+
+          {/* Uzman için danışanın doldurduğu seans öncesi hazırlık formu özeti */}
+          {isUzman && randevu.hazirlikFormu && (
+            <div className="card-soft" style={{ marginTop: "14px", background: "#1f1a24", borderColor: "#3a2f46", color: "#fff", fontSize: "12.5px" }}>
+              <div style={{ fontWeight: 700, marginBottom: "4px" }}>📋 Danışan Seans Öncesi Hazırlık Formu</div>
+              <div><strong>Önceki Destek:</strong> {randevu.hazirlikFormu.oncekiDestek}</div>
+              <div><strong>Öncelikli Konu:</strong> {randevu.hazirlikFormu.oncelikliKonu || "-"}</div>
+              {randevu.hazirlikFormu.beklenti && (
+                <div><strong>Beklenti:</strong> {randevu.hazirlikFormu.beklenti}</div>
+              )}
+            </div>
+          )}
 
           {/* Yalnızca uzman için: danışana yansımayan özel not defteri + danışana görünür seans özeti */}
           {isUzman && (

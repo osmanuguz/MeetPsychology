@@ -17,6 +17,8 @@ import { useToast } from "../context/ToastContext";
 import MediaPermissionCheck from "../components/MediaPermissionCheck";
 import MoodTracker from "../components/MoodTracker";
 import WellnessTools from "../components/WellnessTools";
+import JournalAndGuides from "../components/JournalAndGuides";
+import AppointmentQuickChat from "../components/AppointmentQuickChat";
 import SessionRoom from "./SessionRoom";
 import AiSupportChat from "./AiSupportChat";
 import {
@@ -45,7 +47,7 @@ function uzmanGunleriEtiketi(uzman) {
 }
 
 export default function ClientDashboard() {
-  const { user, userData } = useAuth();
+  const { user, userData, updateProfile } = useAuth();
   const { bildirimGoster } = useToast();
   const [uzmanlar, setUzmanlar] = useState([]);
   const [randevular, setRandevular] = useState([]);
@@ -73,12 +75,19 @@ export default function ClientDashboard() {
   // Uzman arama / filtreleme ve profil modalı
   const [aramaMetni, setAramaMetni] = useState("");
   const [seciliUzmanlikFiltresi, setSeciliUzmanlikFiltresi] = useState("Tümü");
+  const [sadeceFavoriler, setSadeceFavoriler] = useState(false);
   const [profilUzman, setProfilUzman] = useState(null);
   const [uzmanYorumlari, setUzmanYorumlari] = useState([]);
   const [yorumlarYukleniyor, setYorumlarYukleniyor] = useState(false);
 
-  // Seans özeti görüntüleme modalı
+  // Seans özeti, hızlı mesaj ve seans öncesi hazırlık formu modalları
   const [goruntulenenOzetRandevu, setGoruntulenenOzetRandevu] = useState(null);
+  const [mesajRandevusu, setMesajRandevusu] = useState(null);
+  const [hazirlikRandevusu, setHazirlikRandevusu] = useState(null);
+  const [oncekiDestek, setOncekiDestek] = useState("Hayır");
+  const [oncelikliKonu, setOncelikliKonu] = useState("");
+  const [beklenti, setBeklenti] = useState("");
+  const [hazirlikKaydediliyor, setHazirlikKaydediliyor] = useState(false);
 
   // Randevu tarih/saat değiştirme (erteleme) modalı
   const [ertelenenRandevu, setErtelenenRandevu] = useState(null);
@@ -307,6 +316,48 @@ export default function ClientDashboard() {
     }
   }
 
+  async function favoriToggle(uzmanId) {
+    const mevcut = Array.isArray(userData?.favoriUzmanlar) ? userData.favoriUzmanlar : [];
+    const yeniListe = mevcut.includes(uzmanId)
+      ? mevcut.filter((id) => id !== uzmanId)
+      : [...mevcut, uzmanId];
+    try {
+      await updateProfile({ favoriUzmanlar: yeniListe });
+    } catch (err) {
+      setHata("Favori listesi güncellenemedi: " + err.message);
+    }
+  }
+
+  function hazirlikModalAc(randevu) {
+    setHazirlikRandevusu(randevu);
+    setOncekiDestek(randevu.hazirlikFormu?.oncekiDestek || "Hayır");
+    setOncelikliKonu(randevu.hazirlikFormu?.oncelikliKonu || "");
+    setBeklenti(randevu.hazirlikFormu?.beklenti || "");
+  }
+
+  async function hazirlikFormuKaydet(e) {
+    e.preventDefault();
+    if (!hazirlikRandevusu) return;
+    setHazirlikKaydediliyor(true);
+    setHata("");
+    try {
+      await updateDoc(doc(db, "appointments", hazirlikRandevusu.id), {
+        hazirlikFormu: {
+          oncekiDestek,
+          oncelikliKonu: oncelikliKonu.trim(),
+          beklenti: beklenti.trim(),
+          guncellenmeTarihi: new Date().toISOString(),
+        },
+      });
+      setMesaj("Seans öncesi hazırlık formunuz uzmana iletildi.");
+      setHazirlikRandevusu(null);
+    } catch (err) {
+      setHata("Hazırlık formu kaydedilemedi: " + err.message);
+    } finally {
+      setHazirlikKaydediliyor(false);
+    }
+  }
+
   async function randevuErtelemeKaydet(e) {
     e.preventDefault();
     if (!ertelenenRandevu || !yeniTarih || !yeniSaat) return;
@@ -462,7 +513,10 @@ export default function ClientDashboard() {
     ),
   ];
 
+  const favoriListesi = Array.isArray(userData?.favoriUzmanlar) ? userData.favoriUzmanlar : [];
+
   const filtrelenmisUzmanlar = uzmanlar.filter((u) => {
+    if (sadeceFavoriler && !favoriListesi.includes(u.id)) return false;
     const arama = aramaMetni.trim().toLowerCase();
     const uzmanlikUygun =
       seciliUzmanlikFiltresi === "Tümü" ||
@@ -475,6 +529,97 @@ export default function ClientDashboard() {
 
   return (
     <div>
+      {/* Seans Öncesi Hızlı Mesajlaşma Modalı */}
+      {mesajRandevusu && (
+        <AppointmentQuickChat
+          randevu={mesajRandevusu}
+          kapat={() => setMesajRandevusu(null)}
+        />
+      )}
+
+      {/* Seans Öncesi Hazırlık Formu (Anamnez Özeti) Modalı */}
+      {hazirlikRandevusu && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            backgroundColor: "rgba(31, 23, 26, 0.65)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 1210,
+            padding: "16px",
+          }}
+        >
+          <div className="card" style={{ maxWidth: "520px", width: "100%", maxHeight: "88vh", overflowY: "auto" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
+              <div>
+                <h3 className="section-title" style={{ margin: 0, color: "var(--primary)" }}>
+                  Seans Öncesi Hazırlık Formu
+                </h3>
+                <p style={{ margin: "3px 0 0", fontSize: "12.5px", color: "var(--text-muted)" }}>
+                  {hazirlikRandevusu.uzmanAdi} • {hazirlikRandevusu.tarih} — {hazirlikRandevusu.saat}
+                </p>
+              </div>
+              <button type="button" onClick={() => setHazirlikRandevusu(null)} className="btn btn-secondary btn-sm">
+                Kapat
+              </button>
+            </div>
+
+            <form onSubmit={hazirlikFormuKaydet} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+              <label style={{ fontSize: "13px", fontWeight: 600 }}>
+                Daha önce psikolojik danışmanlık / terapi desteği aldınız mı?
+                <div style={{ display: "flex", gap: "8px", marginTop: "6px" }}>
+                  {["Evet", "Hayır"].map((sec) => (
+                    <button
+                      key={sec}
+                      type="button"
+                      onClick={() => setOncekiDestek(sec)}
+                      className={oncekiDestek === sec ? "btn btn-primary btn-sm" : "btn btn-secondary btn-sm"}
+                    >
+                      {sec}
+                    </button>
+                  ))}
+                </div>
+              </label>
+
+              <label style={{ fontSize: "13px", fontWeight: 600 }}>
+                Öncelikli görüşmek istediğiniz konu / sizi zorlayan durum
+                <textarea
+                  rows={3}
+                  className="textarea-field"
+                  placeholder="Örn: Son dönemde yoğun sınav/iş stresi ve uyku düzensizliği yaşıyorum..."
+                  value={oncelikliKonu}
+                  onChange={(e) => setOncelikliKonu(e.target.value)}
+                  required
+                  style={{ marginTop: "5px" }}
+                />
+              </label>
+
+              <label style={{ fontSize: "13px", fontWeight: 600 }}>
+                Bu görüşmeden temel beklentiniz nedir?
+                <textarea
+                  rows={2}
+                  className="textarea-field"
+                  placeholder="Örn: Kaygımı yönetmek için uygulanabilir adımlar belirlemek..."
+                  value={beklenti}
+                  onChange={(e) => setBeklenti(e.target.value)}
+                  style={{ marginTop: "5px" }}
+                />
+              </label>
+
+              <div style={{ display: "flex", gap: "8px", justifyContent: "flex-end", marginTop: "4px" }}>
+                <button type="button" onClick={() => setHazirlikRandevusu(null)} className="btn btn-secondary">
+                  Vazgeç
+                </button>
+                <button type="submit" disabled={hazirlikKaydediliyor} className="btn btn-primary">
+                  {hazirlikKaydediliyor ? "Kaydediliyor..." : "Formu Kaydet"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
       {/* Seans Özeti & Uzman Önerileri Modalı */}
       {goruntulenenOzetRandevu && (
         <div
@@ -831,6 +976,7 @@ export default function ClientDashboard() {
 
       <MoodTracker />
       <WellnessTools />
+      <JournalAndGuides uzmanlar={uzmanlar} />
 
       <div className="section-header" style={{ marginTop: 0 }}>
         <h3 className="section-title">Onaylı Psikologlar ve Uzmanlar</h3>
@@ -853,9 +999,16 @@ export default function ClientDashboard() {
             value={aramaMetni}
             onChange={(e) => setAramaMetni(e.target.value)}
           />
-          {uzmanlikSecenekleri.length > 2 && (
-            <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
-              {uzmanlikSecenekleri.map((alan) => {
+          <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+            <button
+              type="button"
+              onClick={() => setSadeceFavoriler((prev) => !prev)}
+              className={sadeceFavoriler ? "btn btn-primary btn-sm" : "btn btn-secondary btn-sm"}
+            >
+              {sadeceFavoriler ? "★ Favorilerim (Açık)" : `☆ Favorilerim (${favoriListesi.length})`}
+            </button>
+            {uzmanlikSecenekleri.length > 2 &&
+              uzmanlikSecenekleri.map((alan) => {
                 const aktif = seciliUzmanlikFiltresi === alan;
                 return (
                   <button
@@ -868,8 +1021,7 @@ export default function ClientDashboard() {
                   </button>
                 );
               })}
-            </div>
-          )}
+          </div>
         </div>
       )}
 
@@ -883,65 +1035,86 @@ export default function ClientDashboard() {
         </div>
       ) : (
         <div className="expert-grid">
-          {filtrelenmisUzmanlar.map((u) => (
-            <div key={u.id} className="expert-card">
-              <div>
-                <h4 className="expert-name">{u.adSoyad}</h4>
-                <p className="expert-spec">
-                  {u.uzmanlik || "Uzman"} • {uzmanGunleriEtiketi(u)}
-                </p>
-                {u.biyografi?.trim() && (
-                  <p
-                    style={{
-                      margin: "8px 0 0",
-                      fontSize: "12.5px",
-                      color: "var(--text-muted)",
-                      lineHeight: "1.45",
-                      display: "-webkit-box",
-                      WebkitLineClamp: 2,
-                      WebkitBoxOrient: "vertical",
-                      overflow: "hidden",
-                    }}
-                  >
-                    {u.biyografi}
+          {filtrelenmisUzmanlar.map((u) => {
+            const favori = favoriListesi.includes(u.id);
+            return (
+              <div key={u.id} className="expert-card">
+                <div>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "8px" }}>
+                    <h4 className="expert-name">{u.adSoyad}</h4>
+                    <button
+                      type="button"
+                      onClick={() => favoriToggle(u.id)}
+                      title={favori ? "Favorilerden çıkar" : "Favorilere ekle"}
+                      style={{
+                        background: "none",
+                        border: "none",
+                        cursor: "pointer",
+                        fontSize: "18px",
+                        lineHeight: 1,
+                        padding: "0 2px",
+                        color: favori ? "#d48b00" : "var(--text-muted)",
+                      }}
+                    >
+                      {favori ? "★" : "☆"}
+                    </button>
+                  </div>
+                  <p className="expert-spec">
+                    {u.uzmanlik || "Uzman"} • {uzmanGunleriEtiketi(u)}
                   </p>
-                )}
-              </div>
-              <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-                <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
-                  <span className="score-tag">Yeterlilik: {u.sinavPuani ?? "-"} / 100</span>
-                  {u.degerlendirmeSayisi > 0 && (
-                    <span className="score-tag" style={{ background: "#fff6e5", color: "#9a5b00" }}>
-                      ★ {u.ortalamaPuan} / 5 ({u.degerlendirmeSayisi})
-                    </span>
+                  {u.biyografi?.trim() && (
+                    <p
+                      style={{
+                        margin: "8px 0 0",
+                        fontSize: "12.5px",
+                        color: "var(--text-muted)",
+                        lineHeight: "1.45",
+                        display: "-webkit-box",
+                        WebkitLineClamp: 2,
+                        WebkitBoxOrient: "vertical",
+                        overflow: "hidden",
+                      }}
+                    >
+                      {u.biyografi}
+                    </p>
                   )}
                 </div>
-                <div style={{ display: "flex", gap: "8px" }}>
-                  <button
-                    type="button"
-                    onClick={() => uzmanProfiliniAc(u)}
-                    className="btn btn-secondary btn-sm"
-                    style={{ flex: 1 }}
-                  >
-                    Profili Gör
-                  </button>
-                  <button
-                    onClick={() => {
-                      setSeciliUzman(u);
-                      setTarih("");
-                      setSaat("");
-                      setMesaj("");
-                      setHata("");
-                    }}
-                    className="btn btn-primary btn-sm"
-                    style={{ flex: 1 }}
-                  >
-                    Randevu Al
-                  </button>
+                <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                  <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                    <span className="score-tag">Yeterlilik: {u.sinavPuani ?? "-"} / 100</span>
+                    {u.degerlendirmeSayisi > 0 && (
+                      <span className="score-tag" style={{ background: "#fff6e5", color: "#9a5b00" }}>
+                        ★ {u.ortalamaPuan} / 5 ({u.degerlendirmeSayisi})
+                      </span>
+                    )}
+                  </div>
+                  <div style={{ display: "flex", gap: "8px" }}>
+                    <button
+                      type="button"
+                      onClick={() => uzmanProfiliniAc(u)}
+                      className="btn btn-secondary btn-sm"
+                      style={{ flex: 1 }}
+                    >
+                      Profili Gör
+                    </button>
+                    <button
+                      onClick={() => {
+                        setSeciliUzman(u);
+                        setTarih("");
+                        setSaat("");
+                        setMesaj("");
+                        setHata("");
+                      }}
+                      className="btn btn-primary btn-sm"
+                      style={{ flex: 1 }}
+                    >
+                      Randevu Al
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -1107,6 +1280,13 @@ export default function ClientDashboard() {
                             <button onClick={() => setAktifSeans(r)} className="btn btn-primary btn-sm">
                               Seans Odasına Gir
                             </button>
+                            <button
+                              type="button"
+                              onClick={() => setMesajRandevusu(r)}
+                              className="btn btn-secondary btn-sm"
+                            >
+                              💬 Mesaj
+                            </button>
                             <a
                               href={googleTakvimLinkiOlustur(r, false)}
                               target="_blank"
@@ -1117,6 +1297,15 @@ export default function ClientDashboard() {
                               Takvime Ekle
                             </a>
                           </>
+                        )}
+                        {r.status !== "iptal" && (
+                          <button
+                            type="button"
+                            onClick={() => hazirlikModalAc(r)}
+                            className="btn btn-secondary btn-sm"
+                          >
+                            {r.hazirlikFormu ? "📋 Formu Düzenle" : "📋 Hazırlık Formu"}
+                          </button>
                         )}
                         {r.status !== "iptal" && !r.danisanPuani && (
                           <>

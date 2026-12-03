@@ -1,4 +1,8 @@
+import { useState } from "react";
+import { TEMEL_REHBERLER } from "../data/psychoeducationGuides";
+
 export default function LandingPage({ onAuthAc, tema, temaDegistir }) {
+  const [seciliRehber, setSeciliRehber] = useState(null);
   const adimlar = [
     {
       no: "01",
@@ -171,6 +175,78 @@ export default function LandingPage({ onAuthAc, tema, temaDegistir }) {
           ))}
         </div>
       </section>
+
+      <section style={{ marginBottom: "32px" }}>
+        <div className="section-header">
+          <h2 className="section-title">Psikoeğitim & Farkındalık Rehberleri</h2>
+        </div>
+        <div className="feature-grid">
+          {TEMEL_REHBERLER.map((r) => (
+            <div
+              key={r.id}
+              className="card"
+              style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "12px" }}
+            >
+              <div>
+                <span className="role-badge" style={{ marginBottom: "8px" }}>
+                  {r.kategori}
+                </span>
+                <h3 style={{ margin: "0 0 6px", fontSize: "15.5px", fontWeight: 700 }}>{r.baslik}</h3>
+                <p style={{ margin: 0, fontSize: "13px", color: "var(--text-muted)", lineHeight: 1.55 }}>
+                  {r.ozet}
+                </p>
+              </div>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <span style={{ fontSize: "12px", color: "var(--text-muted)" }}>{r.okumaSuresi}</span>
+                <button
+                  type="button"
+                  onClick={() => setSeciliRehber(r)}
+                  className="btn btn-secondary btn-sm"
+                >
+                  Rehberi Oku
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {seciliRehber && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            backgroundColor: "rgba(31, 23, 26, 0.65)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 1250,
+            padding: "16px",
+          }}
+        >
+          <div className="card" style={{ maxWidth: "620px", width: "100%", maxHeight: "88vh", overflowY: "auto" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "12px", marginBottom: "10px" }}>
+              <div>
+                <span className="role-badge" style={{ marginBottom: "8px" }}>
+                  {seciliRehber.kategori}
+                </span>
+                <h3 className="section-title" style={{ margin: 0, color: "var(--primary)", fontSize: "19px" }}>
+                  {seciliRehber.baslik}
+                </h3>
+                <p style={{ margin: "4px 0 0", fontSize: "12.5px", color: "var(--text-muted)" }}>
+                  {seciliRehber.yazar} • {seciliRehber.okumaSuresi}
+                </p>
+              </div>
+              <button type="button" onClick={() => setSeciliRehber(null)} className="btn btn-secondary btn-sm">
+                Kapat
+              </button>
+            </div>
+            <div className="card-soft" style={{ whiteSpace: "pre-wrap", fontSize: "14px", lineHeight: 1.72 }}>
+              {seciliRehber.icerik}
+            </div>
+          </div>
+        </div>
+      )}
 
       <footer
         className="card-soft"

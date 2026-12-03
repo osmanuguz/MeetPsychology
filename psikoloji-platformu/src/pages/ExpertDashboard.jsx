@@ -15,6 +15,7 @@ import { db } from "../firebase";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import MediaPermissionCheck from "../components/MediaPermissionCheck";
+import AppointmentQuickChat from "../components/AppointmentQuickChat";
 import SessionRoom from "./SessionRoom";
 import {
   googleTakvimLinkiOlustur,
@@ -65,6 +66,16 @@ export default function ExpertDashboard() {
   const [ozetMetni, setOzetMetni] = useState("");
   const [ozetKaydediliyor, setOzetKaydediliyor] = useState(false);
 
+  // Hızlı randevu mesajlaşma modalı
+  const [mesajRandevusu, setMesajRandevusu] = useState(null);
+
+  // Uzman Psikoeğitim Rehber Yazısı Yayınlama
+  const [yaziPaneliAcik, setYaziPaneliAcik] = useState(false);
+  const [yaziBaslik, setYaziBaslik] = useState("");
+  const [yaziKategori, setYaziKategori] = useState("Kaygı Yönetimi");
+  const [yaziIcerik, setYaziIcerik] = useState("");
+  const [yaziKaydediliyor, setYaziKaydediliyor] = useState(false);
+
   useEffect(() => {
     const q = query(collection(db, "appointments"), where("uzmanId", "==", user.uid));
     const unsub = onSnapshot(
@@ -79,12 +90,14 @@ export default function ExpertDashboard() {
               status: r.status,
               tarih: r.tarih,
               saat: r.saat,
+              hazirlikTarihi: r.hazirlikFormu?.guncellenmeTarihi || "",
             })
           );
           ilkRandevuYuklemesiRef.current = false;
         } else {
           liste.forEach((r) => {
             const onceki = oncekiRandevularRef.current.get(r.id);
+            const yeniHazirlik = r.hazirlikFormu?.guncellenmeTarihi || "";
             if (!onceki) {
               bildirimGoster(
                 `Yeni randevu talebi: ${r.danisanAdi} (${r.tarih} — ${r.saat})`,
@@ -101,12 +114,18 @@ export default function ExpertDashboard() {
                   `${r.danisanAdi} randevu saatini değiştirdi: ${r.tarih} — ${r.saat}`,
                   { tip: "info" }
                 );
+              } else if (yeniHazirlik && onceki.hazirlikTarihi !== yeniHazirlik) {
+                bildirimGoster(
+                  `${r.danisanAdi} seans öncesi hazırlık formunu doldurdu.`,
+                  { tip: "info" }
+                );
               }
             }
             oncekiRandevularRef.current.set(r.id, {
               status: r.status,
               tarih: r.tarih,
               saat: r.saat,
+              hazirlikTarihi: yeniHazirlik,
             });
           });
         }
@@ -259,6 +278,50 @@ export default function ExpertDashboard() {
     }
   }
 
+  async function rehberYaziYayinla(e) {
+    e.preventDefault();
+    if (!yaziBaslik.trim() || !yaziIcerik.trim()) {
+      setHata("Rehber yazısı için başlık ve içerik girmelisiniz.");
+      return;
+    }
+    setYaziKaydediliyor(true);
+    setHata("");
+    setMesaj("");
+    try {
+      const mevcut = Array.isArray(userData?.rehberYazilar) ? userData.rehberYazilar : [];
+      const yeniYazi = {
+        id: Date.now().toString(),
+        baslik: yaziBaslik.trim(),
+        kategori: yaziKategori.trim() || "Uzman Yazısı",
+        icerik: yaziIcerik.trim(),
+        tarih: new Date().toLocaleDateString("sv-SE"),
+      };
+      await updateDoc(doc(db, "users", user.uid), {
+        rehberYazilar: [yeniYazi, ...mevcut],
+      });
+      if (refreshUserData) await refreshUserData(user.uid);
+      setYaziBaslik("");
+      setYaziIcerik("");
+      setMesaj("Rehber yazınız yayınlandı; danışanlar Rehber Yazılar bölümünden okuyabilir.");
+    } catch (err) {
+      setHata("Rehber yazısı yayınlanamadı: " + err.message);
+    } finally {
+      setYaziKaydediliyor(false);
+    }
+  }
+
+  async function rehberYaziSil(id) {
+    try {
+      const mevcut = Array.isArray(userData?.rehberYazilar) ? userData.rehberYazilar : [];
+      await updateDoc(doc(db, "users", user.uid), {
+        rehberYazilar: mevcut.filter((y) => y.id !== id),
+      });
+      if (refreshUserData) await refreshUserData(user.uid);
+    } catch (err) {
+      setHata("Yazı silinemedi: " + err.message);
+    }
+  }
+
   if (aktifSeans) {
     const guncelSeans = randevular.find((item) => item.id === aktifSeans.id) || aktifSeans;
     return (
@@ -282,8 +345,18 @@ export default function ExpertDashboard() {
     ? randevular.filter((r) => r.danisanId === seciliDanisan.id)
     : [];
 
+  const benimYazilarim = Array.isArray(userData?.rehberYazilar) ? userData.rehberYazilar : [];
+
   return (
     <div>
+      {/* Randevu Hızlı Mesajlaşma Modalı */}
+      {mesajRandevusu && (
+        <AppointmentQuickChat
+          randevu={mesajRandevusu}
+          kapat={() => setMesajRandevusu(null)}
+        />
+      )}
+
       {/* Danışana Görünür Seans Özeti & Ev Ödevi Modalı */}
       {ozetRandevusu && (
         <div
@@ -451,6 +524,27 @@ export default function ExpertDashboard() {
                           Danışan Notu: {g.not}
                         </div>
                       )}
+                      {g.hazirlikFormu && (
+                        <div
+                          style={{
+                            marginTop: "6px",
+                            padding: "8px 10px",
+                            borderRadius: "8px",
+                            background: "var(--bg-soft)",
+                            border: "1px solid var(--border)",
+                            fontSize: "12.5px",
+                          }}
+                        >
+                          <div style={{ fontWeight: 700, color: "var(--primary)", marginBottom: "3px" }}>
+                            📋 Seans Öncesi Hazırlık Formu
+                          </div>
+                          <div><strong>Önceki Destek:</strong> {g.hazirlikFormu.oncekiDestek}</div>
+                          <div><strong>Öncelikli Konu:</strong> {g.hazirlikFormu.oncelikliKonu || "-"}</div>
+                          {g.hazirlikFormu.beklenti && (
+                            <div><strong>Beklenti:</strong> {g.hazirlikFormu.beklenti}</div>
+                          )}
+                        </div>
+                      )}
                       {g.uzmanOzeti && (
                         <div style={{ marginTop: "5px", color: "var(--success-text)" }}>
                           Paylaşılan Özet: {g.uzmanOzeti}
@@ -557,6 +651,101 @@ export default function ExpertDashboard() {
         </form>
       </section>
 
+      {/* Uzman Psikoeğitim Rehber Yazısı Yayınlama */}
+      <section className="card" style={{ marginBottom: "22px" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
+          <div>
+            <h4 className="section-title" style={{ fontSize: "16px", marginBottom: "3px" }}>
+              Psikoeğitim Rehber Yazılarım ({benimYazilarim.length})
+            </h4>
+            <p style={{ margin: 0, fontSize: "13px", color: "var(--text-muted)" }}>
+              Danışanların okuyabileceği kısa farkındalık ve bilgilendirme yazıları paylaşın.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setYaziPaneliAcik((prev) => !prev)}
+            className="btn btn-secondary btn-sm"
+          >
+            {yaziPaneliAcik ? "Paneli Kapat" : "✍️ Yeni Rehber Yazısı"}
+          </button>
+        </div>
+
+        {yaziPaneliAcik && (
+          <div className="card-soft" style={{ marginTop: "14px" }}>
+            <form onSubmit={rehberYaziYayinla} style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                <input
+                  type="text"
+                  className="input-field"
+                  placeholder="Yazı Başlığı (Örn: Sınav Kaygısıyla Baş Etmenin 3 Adımı)"
+                  value={yaziBaslik}
+                  onChange={(e) => setYaziBaslik(e.target.value)}
+                  required
+                  style={{ flex: "2 1 240px" }}
+                />
+                <input
+                  type="text"
+                  className="input-field"
+                  placeholder="Kategori (Örn: Kaygı Yönetimi)"
+                  value={yaziKategori}
+                  onChange={(e) => setYaziKategori(e.target.value)}
+                  style={{ flex: "1 1 160px" }}
+                />
+              </div>
+              <textarea
+                rows={4}
+                className="textarea-field"
+                placeholder="Danışanlar için anlaşılır, bilgilendirici rehber içeriğinizi yazın..."
+                value={yaziIcerik}
+                onChange={(e) => setYaziIcerik(e.target.value)}
+                required
+              />
+              <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                <button type="submit" disabled={yaziKaydediliyor} className="btn btn-primary btn-sm">
+                  {yaziKaydediliyor ? "Yayınlanıyor..." : "Yazıyı Yayınla"}
+                </button>
+              </div>
+            </form>
+
+            {benimYazilarim.length > 0 && (
+              <div style={{ marginTop: "14px", display: "flex", flexDirection: "column", gap: "8px" }}>
+                {benimYazilarim.map((y) => (
+                  <div
+                    key={y.id}
+                    style={{
+                      background: "var(--bg-surface)",
+                      border: "1px solid var(--border)",
+                      borderRadius: "8px",
+                      padding: "10px 12px",
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      gap: "10px",
+                      fontSize: "13px",
+                    }}
+                  >
+                    <div>
+                      <strong>{y.baslik}</strong>{" "}
+                      <span style={{ fontSize: "12px", color: "var(--text-muted)" }}>
+                        • {y.kategori} ({y.tarih})
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => rehberYaziSil(y.id)}
+                      className="btn btn-danger btn-sm"
+                    >
+                      Sil
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </section>
+
       <section style={{ marginTop: "20px" }}>
         <h4 className="section-title" style={{ marginBottom: "12px" }}>Gelen Randevu Talepleri</h4>
         {randevular.length === 0 ? (
@@ -603,7 +792,21 @@ export default function ExpertDashboard() {
                         <div style={{ fontSize: "11px", color: "var(--text-muted)" }}>(Tarih güncellendi)</div>
                       )}
                     </td>
-                    <td>{r.not || "-"}</td>
+                    <td>
+                      <div>{r.not || "-"}</div>
+                      {r.hazirlikFormu && (
+                        <span
+                          className="score-tag"
+                          style={{
+                            marginTop: "5px",
+                            background: "var(--bg-accent-soft)",
+                            color: "var(--primary)",
+                          }}
+                        >
+                          📋 Hazırlık Formu Dolu
+                        </span>
+                      )}
+                    </td>
                     <td>
                       {r.danisanPuani ? (
                         <span style={{ fontWeight: 700, color: "#9a5b00" }}>
@@ -630,6 +833,13 @@ export default function ExpertDashboard() {
                           <>
                             <button onClick={() => setAktifSeans(r)} className="btn btn-primary btn-sm">
                               Seans Odasına Gir
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setMesajRandevusu(r)}
+                              className="btn btn-secondary btn-sm"
+                            >
+                              💬 Mesaj
                             </button>
                             <button
                               type="button"

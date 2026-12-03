@@ -1,0 +1,18 @@
+{
+  "name": "MeetPsychology — Online Psikolojik Danışmanlık",
+  "short_name": "MeetPsychology",
+  "description": "KVKK uyumlu online psikolojik danışmanlık, görüntülü seans, duygu takibi ve 7/24 ön-destek platformu.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f6f3ee",
+  "theme_color": "#5a1829",
+  "lang": "tr",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

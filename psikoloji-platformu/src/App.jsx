@@ -1,19 +1,30 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { ToastProvider } from "./context/ToastContext";
-import LandingPage from "./pages/LandingPage";
-import AuthPage from "./pages/AuthPage";
-import ExamPage from "./pages/ExamPage";
-import AdminPanel from "./pages/AdminPanel";
-import ClientDashboard from "./pages/ClientDashboard";
-import ExpertDashboard from "./pages/ExpertDashboard";
-import ProfileModal from "./components/ProfileModal";
+
+const LandingPage = lazy(() => import("./pages/LandingPage"));
+const AuthPage = lazy(() => import("./pages/AuthPage"));
+const ExamPage = lazy(() => import("./pages/ExamPage"));
+const AdminPanel = lazy(() => import("./pages/AdminPanel"));
+const ClientDashboard = lazy(() => import("./pages/ClientDashboard"));
+const ExpertDashboard = lazy(() => import("./pages/ExpertDashboard"));
+const ProfileModal = lazy(() => import("./components/ProfileModal"));
 
 const rolEtiketi = {
   admin: "Yönetici",
   danisan: "Danışan",
   uzman: "Uzman",
 };
+
+function YukleniyorKart() {
+  return (
+    <div className="app-shell" style={{ textAlign: "center", paddingTop: "64px" }}>
+      <div className="card" style={{ maxWidth: "360px", margin: "0 auto", color: "var(--text-muted)", fontSize: "14px" }}>
+        Sayfa yükleniyor...
+      </div>
+    </div>
+  );
+}
 
 function AnaYonlendirici() {
   const { user, userData, logout } = useAuth();
@@ -46,26 +57,27 @@ function AnaYonlendirici() {
   }
 
   if (!user || !userData) {
-    if (!authGorunumu.acik) {
-      return (
-        <LandingPage
-          tema={tema}
-          temaDegistir={temaDegistir}
-          onAuthAc={(isLogin = true, role = "danisan") =>
-            setAuthGorunumu({ acik: true, isLogin, role })
-          }
-        />
-      );
-    }
     return (
-      <AuthPage
-        key={`${authGorunumu.isLogin}-${authGorunumu.role}`}
-        baslangicLogin={authGorunumu.isLogin}
-        baslangicRolu={authGorunumu.role}
-        onGeriDon={() => setAuthGorunumu((prev) => ({ ...prev, acik: false }))}
-        tema={tema}
-        temaDegistir={temaDegistir}
-      />
+      <Suspense fallback={<YukleniyorKart />}>
+        {!authGorunumu.acik ? (
+          <LandingPage
+            tema={tema}
+            temaDegistir={temaDegistir}
+            onAuthAc={(isLogin = true, role = "danisan") =>
+              setAuthGorunumu({ acik: true, isLogin, role })
+            }
+          />
+        ) : (
+          <AuthPage
+            key={`${authGorunumu.isLogin}-${authGorunumu.role}`}
+            baslangicLogin={authGorunumu.isLogin}
+            baslangicRolu={authGorunumu.role}
+            onGeriDon={() => setAuthGorunumu((prev) => ({ ...prev, acik: false }))}
+            tema={tema}
+            temaDegistir={temaDegistir}
+          />
+        )}
+      </Suspense>
     );
   }
 
@@ -97,43 +109,49 @@ function AnaYonlendirici() {
         </div>
       </header>
 
-      <ProfileModal
-        key={profilAcik ? "acik" : "kapali"}
-        acik={profilAcik}
-        kapat={() => setProfilAcik(false)}
-      />
-
-      {userData.role === "admin" && <AdminPanel />}
-
-      {userData.role === "danisan" && <ClientDashboard />}
-
-      {userData.role === "uzman" && userData.status === "sinav_bekliyor" && <ExamPage />}
-
-      {userData.role === "uzman" && userData.status === "onay_bekliyor" && (
-        <div className="card" style={{ maxWidth: "560px", margin: "0 auto" }}>
-          <h3 className="page-heading" style={{ fontSize: "20px" }}>Başvurunuz İnceleniyor</h3>
-          <p className="page-subtitle" style={{ margin: 0 }}>
-            Sınav puanınız: <strong>{userData.sinavPuani} / 100</strong>
-          </p>
-        </div>
+      {profilAcik && (
+        <Suspense fallback={null}>
+          <ProfileModal
+            key="acik"
+            acik={profilAcik}
+            kapat={() => setProfilAcik(false)}
+          />
+        </Suspense>
       )}
 
-      {userData.role === "uzman" && userData.status === "reddedildi" && (
-        <div className="card" style={{ maxWidth: "560px", margin: "0 auto", borderColor: "#f3c6cd" }}>
-          <h3 className="page-heading" style={{ fontSize: "20px", color: "var(--danger-text)" }}>
-            Yeterlilik Barajı Geçilemedi
-          </h3>
-          <p style={{ fontSize: "14px", lineHeight: "1.6", color: "var(--text-muted)" }}>
-            Sınav puanınız: <strong style={{ color: "var(--text-main)" }}>{userData.sinavPuani ?? 0} / 100</strong>. Platformda uzman olarak aktif
-            olabilmek için en az <strong style={{ color: "var(--text-main)" }}>85 / 100</strong> puan almanız gerekmektedir.
-          </p>
-          <p style={{ fontSize: "13px", color: "var(--text-muted)", marginBottom: 0 }}>
-            Tekrar sınav hakkı için platform yöneticisiyle iletişime geçebilirsiniz.
-          </p>
-        </div>
-      )}
+      <Suspense fallback={<YukleniyorKart />}>
+        {userData.role === "admin" && <AdminPanel />}
 
-      {userData.role === "uzman" && userData.status === "aktif" && <ExpertDashboard />}
+        {userData.role === "danisan" && <ClientDashboard />}
+
+        {userData.role === "uzman" && userData.status === "sinav_bekliyor" && <ExamPage />}
+
+        {userData.role === "uzman" && userData.status === "onay_bekliyor" && (
+          <div className="card" style={{ maxWidth: "560px", margin: "0 auto" }}>
+            <h3 className="page-heading" style={{ fontSize: "20px" }}>Başvurunuz İnceleniyor</h3>
+            <p className="page-subtitle" style={{ margin: 0 }}>
+              Sınav puanınız: <strong>{userData.sinavPuani} / 100</strong>
+            </p>
+          </div>
+        )}
+
+        {userData.role === "uzman" && userData.status === "reddedildi" && (
+          <div className="card" style={{ maxWidth: "560px", margin: "0 auto", borderColor: "#f3c6cd" }}>
+            <h3 className="page-heading" style={{ fontSize: "20px", color: "var(--danger-text)" }}>
+              Yeterlilik Barajı Geçilemedi
+            </h3>
+            <p style={{ fontSize: "14px", lineHeight: "1.6", color: "var(--text-muted)" }}>
+              Sınav puanınız: <strong style={{ color: "var(--text-main)" }}>{userData.sinavPuani ?? 0} / 100</strong>. Platformda uzman olarak aktif
+              olabilmek için en az <strong style={{ color: "var(--text-main)" }}>85 / 100</strong> puan almanız gerekmektedir.
+            </p>
+            <p style={{ fontSize: "13px", color: "var(--text-muted)", marginBottom: 0 }}>
+              Tekrar sınav hakkı için platform yöneticisiyle iletişime geçebilirsiniz.
+            </p>
+          </div>
+        )}
+
+        {userData.role === "uzman" && userData.status === "aktif" && <ExpertDashboard />}
+      </Suspense>
     </div>
   );
 }

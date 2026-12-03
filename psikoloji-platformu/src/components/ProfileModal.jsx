@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { collection, doc, getDoc, getDocs, query, where } from "firebase/firestore";
+import { db } from "../firebase";
 import { useAuth } from "../context/AuthContext";
 
 export default function ProfileModal({ acik, kapat }) {
@@ -9,6 +11,7 @@ export default function ProfileModal({ acik, kapat }) {
   const [uzmanlik, setUzmanlik] = useState(userData?.uzmanlik || "");
   const [biyografi, setBiyografi] = useState(userData?.biyografi || "");
   const [kaydediliyor, setKaydediliyor] = useState(false);
+  const [indiriliyor, setIndiriliyor] = useState(false);
   const [mesaj, setMesaj] = useState("");
   const [hata, setHata] = useState("");
 
@@ -45,6 +48,68 @@ export default function ProfileModal({ acik, kapat }) {
     }
   }
 
+  async function kvkkVerilerimiIndir() {
+    if (!user?.uid) return;
+    setIndiriliyor(true);
+    setHata("");
+    setMesaj("");
+    try {
+      const randevuAlani = isUzman ? "uzmanId" : "danisanId";
+      const randevuSnap = await getDocs(
+        query(collection(db, "appointments"), where(randevuAlani, "==", user.uid))
+      );
+
+      let duyguKayitlari = [];
+      if (!isUzman) {
+        const moodSnap = await getDocs(
+          query(collection(db, "moodLogs"), where("danisanId", "==", user.uid))
+        );
+        duyguKayitlari = moodSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      }
+
+      let ozelKayitlar = null;
+      try {
+        const aiSnap = await getDoc(doc(db, "aiChats", user.uid));
+        if (aiSnap.exists()) {
+          ozelKayitlar = aiSnap.data();
+        }
+      } catch {
+        // Kişisel AI/günlük dokümanı yoksa boş geç
+      }
+
+      const arsiv = {
+        disaAktarimTarihi: new Date().toISOString(),
+        platform: "MeetPsychology",
+        profil: userData,
+        randevular: randevuSnap.docs.map((d) => ({ id: d.id, ...d.data() })),
+        duyguDurumuKayitlari: duyguKayitlari,
+        kisiselArsiv: {
+          aiDestekMesajlari: ozelKayitlar?.messages || [],
+          ozDegerlendirmeSonuclari: ozelKayitlar?.assessments || [],
+          dusunceGunlugu: ozelKayitlar?.journalEntries || [],
+        },
+      };
+
+      const blob = new Blob([JSON.stringify(arsiv, null, 2)], {
+        type: "application/json;charset=utf-8",
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `meetpsychology-verilerim-${new Date().toLocaleDateString("sv-SE")}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      setMesaj("KVKK kişisel veri arşiviniz bilgisayarınıza indirildi.");
+    } catch (err) {
+      setHata("Veriler indirilirken hata oluştu: " + err.message);
+    } finally {
+      setIndiriliyor(false);
+    }
+  }
+
   return (
     <div
       style={{
@@ -58,7 +123,7 @@ export default function ProfileModal({ acik, kapat }) {
         padding: "16px",
       }}
     >
-      <div className="card" style={{ maxWidth: "500px", width: "100%", maxHeight: "90vh", overflowY: "auto" }}>
+      <div className="card" style={{ maxWidth: "520px", width: "100%", maxHeight: "90vh", overflowY: "auto" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px" }}>
           <div>
             <h3 className="section-title" style={{ margin: 0, color: "var(--primary)" }}>
@@ -127,6 +192,33 @@ export default function ProfileModal({ acik, kapat }) {
             </button>
           </div>
         </form>
+
+        <div
+          className="card-soft"
+          style={{
+            marginTop: "18px",
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: "12px",
+            flexWrap: "wrap",
+          }}
+        >
+          <div>
+            <div style={{ fontSize: "13px", fontWeight: 700 }}>KVKK Veri Taşınabilirliği</div>
+            <div style={{ fontSize: "12px", color: "var(--text-muted)" }}>
+              Hesabınıza ait profil, randevu, duygu durumu ve günlük kayıtlarını JSON olarak indirin.
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={kvkkVerilerimiIndir}
+            disabled={indiriliyor}
+            className="btn btn-secondary btn-sm"
+          >
+            {indiriliyor ? "Hazırlanıyor..." : "📥 Verilerimi İndir"}
+          </button>
+        </div>
       </div>
     </div>
   );
