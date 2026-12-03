@@ -1,7 +1,15 @@
 import { useState } from "react";
 import { TEMEL_REHBERLER } from "../data/psychoeducationGuides";
 
-export default function LandingPage({ onAuthAc, tema, temaDegistir }) {
+export default function LandingPage({
+  onAuthAc,
+  tema,
+  temaDegistir,
+  yaziBoyutu,
+  yaziBoyutuDegistir,
+  pwaKurulabilir,
+  pwaKur,
+}) {
   const [seciliRehber, setSeciliRehber] = useState(null);
   const adimlar = [
     {
@@ -55,6 +63,21 @@ export default function LandingPage({ onAuthAc, tema, temaDegistir }) {
         </div>
 
         <div className="user-pill-row">
+          {pwaKurulabilir && (
+            <button type="button" onClick={pwaKur} className="btn btn-secondary btn-sm">
+              📲 Uygulamayı Kur
+            </button>
+          )}
+          {yaziBoyutuDegistir && (
+            <button
+              type="button"
+              onClick={yaziBoyutuDegistir}
+              title="Yazı boyutunu değiştir"
+              className="btn btn-secondary btn-sm"
+            >
+              {yaziBoyutu === "large" ? "A-" : "A+"}
+            </button>
+          )}
           <button type="button" onClick={temaDegistir} className="btn btn-secondary btn-sm">
             {tema === "dark" ? "☀️ Açık Tema" : "🌙 Koyu Tema"}
           </button>

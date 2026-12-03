@@ -16,6 +16,7 @@ import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import MediaPermissionCheck from "../components/MediaPermissionCheck";
 import AppointmentQuickChat from "../components/AppointmentQuickChat";
+import UpcomingSessionBanner from "../components/UpcomingSessionBanner";
 import SessionRoom from "./SessionRoom";
 import {
   googleTakvimLinkiOlustur,
@@ -346,6 +347,9 @@ export default function ExpertDashboard() {
     : [];
 
   const benimYazilarim = Array.isArray(userData?.rehberYazilar) ? userData.rehberYazilar : [];
+  const bekleyenSayisi = randevular.filter((r) => r.status === "bekliyor").length;
+  const onayliSayisi = randevular.filter((r) => r.status === "onaylandi").length;
+  const benzersizDanisanSayisi = new Set(randevular.map((r) => r.danisanId).filter(Boolean)).size;
 
   return (
     <div>
@@ -578,6 +582,38 @@ export default function ExpertDashboard() {
 
       {mesaj && <div className="alert-success">{mesaj}</div>}
       {hata && <div className="alert-error">{hata}</div>}
+
+      <UpcomingSessionBanner
+        randevular={randevular}
+        isUzman={true}
+        onSeansaGir={(r) => setAktifSeans(r)}
+      />
+
+      {/* Uzman Paneli Özet İstatistik Kartları */}
+      <div className="stat-grid">
+        <div className="stat-card">
+          <div className="stat-label">Onay Bekleyen</div>
+          <div className="stat-value">{bekleyenSayisi}</div>
+          <div className="stat-sub">Yanıt bekleyen randevu talebi</div>
+        </div>
+        <div className="stat-card">
+          <div className="stat-label">Onaylı Seanslar</div>
+          <div className="stat-value">{onayliSayisi}</div>
+          <div className="stat-sub">Toplam {randevular.length} randevu kaydı</div>
+        </div>
+        <div className="stat-card">
+          <div className="stat-label">Danışan Sayısı</div>
+          <div className="stat-value">{benzersizDanisanSayisi}</div>
+          <div className="stat-sub">Size başvuran tekil danışanlar</div>
+        </div>
+        <div className="stat-card">
+          <div className="stat-label">Memnuniyet Puanı</div>
+          <div className="stat-value">
+            {userData.degerlendirmeSayisi > 0 ? `${userData.ortalamaPuan} ★` : "-"}
+          </div>
+          <div className="stat-sub">{userData.degerlendirmeSayisi || 0} değerlendirme</div>
+        </div>
+      </div>
 
       {/* Çalışma Günleri ve Müsaitlik Saatleri */}
       <section className="card" style={{ marginBottom: "22px" }}>

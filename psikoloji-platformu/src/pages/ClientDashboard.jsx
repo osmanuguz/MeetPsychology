@@ -19,6 +19,8 @@ import MoodTracker from "../components/MoodTracker";
 import WellnessTools from "../components/WellnessTools";
 import JournalAndGuides from "../components/JournalAndGuides";
 import AppointmentQuickChat from "../components/AppointmentQuickChat";
+import ExpertMatcherModal from "../components/ExpertMatcherModal";
+import UpcomingSessionBanner from "../components/UpcomingSessionBanner";
 import SessionRoom from "./SessionRoom";
 import AiSupportChat from "./AiSupportChat";
 import {
@@ -76,6 +78,7 @@ export default function ClientDashboard() {
   const [aramaMetni, setAramaMetni] = useState("");
   const [seciliUzmanlikFiltresi, setSeciliUzmanlikFiltresi] = useState("Tümü");
   const [sadeceFavoriler, setSadeceFavoriler] = useState(false);
+  const [sihirbazAcik, setSihirbazAcik] = useState(false);
   const [profilUzman, setProfilUzman] = useState(null);
   const [uzmanYorumlari, setUzmanYorumlari] = useState([]);
   const [yorumlarYukleniyor, setYorumlarYukleniyor] = useState(false);
@@ -335,6 +338,50 @@ export default function ClientDashboard() {
     setBeklenti(randevu.hazirlikFormu?.beklenti || "");
   }
 
+  function seansOzetiPdfYazdir(randevu) {
+    if (!randevu?.uzmanOzeti) return;
+    const kacis = (s = "") =>
+      String(s)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    const win = window.open("", "_blank", "width=760,height=680");
+    if (!win) return;
+    win.document.write(`<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <title>MeetPsychology — Seans Özeti (${kacis(randevu.tarih)})</title>
+  <style>
+    body { font-family: "Segoe UI", Arial, sans-serif; color: #1f171a; max-width: 680px; margin: 36px auto; padding: 0 20px; line-height: 1.65; }
+    .header { border-bottom: 2px solid #5a1829; padding-bottom: 14px; margin-bottom: 22px; }
+    .brand { color: #5a1829; font-size: 22px; font-weight: 800; }
+    .meta { color: #665a5e; font-size: 13px; margin-top: 6px; }
+    .box { background: #fbf9f6; border: 1px solid #e8e0d8; border-radius: 10px; padding: 18px; white-space: pre-wrap; font-size: 14.5px; }
+    .footer { margin-top: 28px; font-size: 11.5px; color: #665a5e; border-top: 1px solid #e8e0d8; padding-top: 12px; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="brand">MeetPsychology — Seans Özeti & Öneriler</div>
+    <div class="meta">
+      <strong>Danışan:</strong> ${kacis(userData?.adSoyad || "-")} &nbsp;|&nbsp;
+      <strong>Uzman:</strong> ${kacis(randevu.uzmanAdi || "-")} &nbsp;|&nbsp;
+      <strong>Tarih:</strong> ${kacis(randevu.tarih)} ${kacis(randevu.saat)}
+    </div>
+  </div>
+  <div class="box">${kacis(randevu.uzmanOzeti)}</div>
+  <div class="footer">
+    Bu belge MeetPsychology üzerinden oluşturulmuş kişisel seans özetidir; tıbbi tanı niteliği taşımaz.
+  </div>
+</body>
+</html>`);
+    win.document.close();
+    win.focus();
+    setTimeout(() => win.print(), 250);
+  }
+
   async function hazirlikFormuKaydet(e) {
     e.preventDefault();
     if (!hazirlikRandevusu) return;
@@ -529,6 +576,21 @@ export default function ClientDashboard() {
 
   return (
     <div>
+      {/* Akıllı Uzman Eşleştirme Sihirbazı */}
+      <ExpertMatcherModal
+        acik={sihirbazAcik}
+        kapat={() => setSihirbazAcik(false)}
+        uzmanlar={uzmanlar}
+        onProfilGor={(u) => uzmanProfiliniAc(u)}
+        onRandevuAl={(u) => {
+          setSeciliUzman(u);
+          setTarih("");
+          setSaat("");
+          setMesaj("");
+          setHata("");
+        }}
+      />
+
       {/* Seans Öncesi Hızlı Mesajlaşma Modalı */}
       {mesajRandevusu && (
         <AppointmentQuickChat
@@ -650,6 +712,22 @@ export default function ClientDashboard() {
             </div>
             <div className="card-soft" style={{ whiteSpace: "pre-wrap", fontSize: "14px", lineHeight: 1.65 }}>
               {goruntulenenOzetRandevu.uzmanOzeti}
+            </div>
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "14px" }}>
+              <button
+                type="button"
+                onClick={() => seansOzetiPdfYazdir(goruntulenenOzetRandevu)}
+                className="btn btn-primary btn-sm"
+              >
+                🖨️ PDF / Yazdır
+              </button>
+              <button
+                type="button"
+                onClick={() => setGoruntulenenOzetRandevu(null)}
+                className="btn btn-secondary btn-sm"
+              >
+                Kapat
+              </button>
             </div>
           </div>
         </div>
@@ -959,6 +1037,12 @@ export default function ClientDashboard() {
         </div>
       )}
 
+      <UpcomingSessionBanner
+        randevular={randevular}
+        isUzman={false}
+        onSeansaGir={(r) => setAktifSeans(r)}
+      />
+
       <div className="ai-banner">
         <div>
           <h4>Bir insanla konuşmaya henüz hazır değil misin?</h4>
@@ -980,6 +1064,15 @@ export default function ClientDashboard() {
 
       <div className="section-header" style={{ marginTop: 0 }}>
         <h3 className="section-title">Onaylı Psikologlar ve Uzmanlar</h3>
+        {uzmanlar.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setSihirbazAcik(true)}
+            className="btn btn-primary btn-sm"
+          >
+            ✨ Bana Uygun Uzmanı Bul
+          </button>
+        )}
       </div>
 
       {uzmanlar.length > 0 && (

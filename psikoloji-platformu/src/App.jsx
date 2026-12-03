@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { ToastProvider } from "./context/ToastContext";
+import CrisisSupportButton from "./components/CrisisSupportButton";
 
 const LandingPage = lazy(() => import("./pages/LandingPage"));
 const AuthPage = lazy(() => import("./pages/AuthPage"));
@@ -29,6 +30,7 @@ function YukleniyorKart() {
 function AnaYonlendirici() {
   const { user, userData, logout } = useAuth();
   const [profilAcik, setProfilAcik] = useState(false);
+  const [kurulumOlayi, setKurulumOlayi] = useState(null);
   const [authGorunumu, setAuthGorunumu] = useState({
     acik: false,
     isLogin: true,
@@ -43,6 +45,14 @@ function AnaYonlendirici() {
     }
   });
 
+  const [yaziBoyutu, setYaziBoyutu] = useState(() => {
+    try {
+      return localStorage.getItem("meetpsychology_font_size") || "normal";
+    } catch {
+      return "normal";
+    }
+  });
+
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", tema);
     try {
@@ -52,32 +62,72 @@ function AnaYonlendirici() {
     }
   }, [tema]);
 
+  useEffect(() => {
+    document.documentElement.setAttribute("data-font", yaziBoyutu);
+    try {
+      localStorage.setItem("meetpsychology_font_size", yaziBoyutu);
+    } catch {
+      // Sessizce geç
+    }
+  }, [yaziBoyutu]);
+
+  useEffect(() => {
+    function handleBeforeInstall(e) {
+      e.preventDefault();
+      setKurulumOlayi(e);
+    }
+    window.addEventListener("beforeinstallprompt", handleBeforeInstall);
+    return () => window.removeEventListener("beforeinstallprompt", handleBeforeInstall);
+  }, []);
+
+  async function pwaKur() {
+    if (!kurulumOlayi) return;
+    kurulumOlayi.prompt();
+    try {
+      await kurulumOlayi.userChoice;
+    } catch {
+      // Sessizce geç
+    }
+    setKurulumOlayi(null);
+  }
+
   function temaDegistir() {
     setTema((prev) => (prev === "dark" ? "light" : "dark"));
   }
 
+  function yaziBoyutuDegistir() {
+    setYaziBoyutu((prev) => (prev === "large" ? "normal" : "large"));
+  }
+
   if (!user || !userData) {
     return (
-      <Suspense fallback={<YukleniyorKart />}>
-        {!authGorunumu.acik ? (
-          <LandingPage
-            tema={tema}
-            temaDegistir={temaDegistir}
-            onAuthAc={(isLogin = true, role = "danisan") =>
-              setAuthGorunumu({ acik: true, isLogin, role })
-            }
-          />
-        ) : (
-          <AuthPage
-            key={`${authGorunumu.isLogin}-${authGorunumu.role}`}
-            baslangicLogin={authGorunumu.isLogin}
-            baslangicRolu={authGorunumu.role}
-            onGeriDon={() => setAuthGorunumu((prev) => ({ ...prev, acik: false }))}
-            tema={tema}
-            temaDegistir={temaDegistir}
-          />
-        )}
-      </Suspense>
+      <>
+        <Suspense fallback={<YukleniyorKart />}>
+          {!authGorunumu.acik ? (
+            <LandingPage
+              tema={tema}
+              temaDegistir={temaDegistir}
+              yaziBoyutu={yaziBoyutu}
+              yaziBoyutuDegistir={yaziBoyutuDegistir}
+              pwaKurulabilir={Boolean(kurulumOlayi)}
+              pwaKur={pwaKur}
+              onAuthAc={(isLogin = true, role = "danisan") =>
+                setAuthGorunumu({ acik: true, isLogin, role })
+              }
+            />
+          ) : (
+            <AuthPage
+              key={`${authGorunumu.isLogin}-${authGorunumu.role}`}
+              baslangicLogin={authGorunumu.isLogin}
+              baslangicRolu={authGorunumu.role}
+              onGeriDon={() => setAuthGorunumu((prev) => ({ ...prev, acik: false }))}
+              tema={tema}
+              temaDegistir={temaDegistir}
+            />
+          )}
+        </Suspense>
+        <CrisisSupportButton />
+      </>
     );
   }
 
@@ -97,6 +147,19 @@ function AnaYonlendirici() {
             Hoş geldin, <strong>{userData.adSoyad}</strong>
           </span>
           <span className="role-badge">{rolEtiketi[userData.role] || userData.role}</span>
+          {kurulumOlayi && (
+            <button type="button" onClick={pwaKur} className="btn btn-secondary btn-sm">
+              📲 Kur
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={yaziBoyutuDegistir}
+            title="Yazı boyutunu değiştir"
+            className="btn btn-secondary btn-sm"
+          >
+            {yaziBoyutu === "large" ? "A-" : "A+"}
+          </button>
           <button type="button" onClick={temaDegistir} className="btn btn-secondary btn-sm">
             {tema === "dark" ? "☀️ Açık" : "🌙 Koyu"}
           </button>
@@ -152,6 +215,8 @@ function AnaYonlendirici() {
 
         {userData.role === "uzman" && userData.status === "aktif" && <ExpertDashboard />}
       </Suspense>
+
+      <CrisisSupportButton />
     </div>
   );
 }

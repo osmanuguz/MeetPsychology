@@ -89,6 +89,7 @@ export default function MoodTracker() {
   }
 
   const sonYediGun = kayitlar.slice(0, 7);
+  const grafikVerisi = [...kayitlar.slice(0, 14)].reverse();
   const haftalikOrtalama =
     sonYediGun.length > 0
       ? (sonYediGun.reduce((acc, item) => acc + Number(item.puan || 0), 0) / sonYediGun.length).toFixed(1)
@@ -236,6 +237,88 @@ export default function MoodTracker() {
               );
             })}
           </div>
+        </div>
+      )}
+
+      {/* Son 14 Kayıt SVG Duygu Durumu Trend Grafiği */}
+      {grafikVerisi.length >= 2 && (
+        <div
+          className="card-soft"
+          style={{
+            marginTop: "14px",
+            padding: "14px",
+          }}
+        >
+          <div style={{ fontSize: "12.5px", fontWeight: 700, color: "var(--text-muted)", marginBottom: "8px" }}>
+            Duygu Durumu Trend Grafiği (Son {grafikVerisi.length} Kayıt)
+          </div>
+          {(() => {
+            const W = 520;
+            const H = 135;
+            const padX = 28;
+            const padY = 16;
+            const innerW = W - padX * 2;
+            const innerH = H - padY * 2;
+            const noktalar = grafikVerisi.map((item, idx) => {
+              const x = padX + (idx / (grafikVerisi.length - 1)) * innerW;
+              const y = padY + ((5 - Number(item.puan || 3)) / 4) * innerH;
+              return { x, y, item };
+            });
+            const polyStr = noktalar.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+            const areaStr = `${padX},${H - padY} ${polyStr} ${(W - padX).toFixed(1)},${H - padY}`;
+
+            return (
+              <svg
+                viewBox={`0 0 ${W} ${H}`}
+                style={{ width: "100%", height: "135px", display: "block", overflow: "visible" }}
+                role="img"
+                aria-label="Duygu durumu trend grafiği"
+              >
+                {[1, 2, 3, 4, 5].map((seviye) => {
+                  const y = padY + ((5 - seviye) / 4) * innerH;
+                  return (
+                    <g key={seviye}>
+                      <line
+                        x1={padX}
+                        y1={y}
+                        x2={W - padX}
+                        y2={y}
+                        stroke="var(--border)"
+                        strokeDasharray="3 3"
+                        strokeWidth="1"
+                      />
+                      <text x={8} y={y + 4} fontSize="10" fill="var(--text-muted)">
+                        {seviye}
+                      </text>
+                    </g>
+                  );
+                })}
+                <polygon points={areaStr} fill="var(--primary)" opacity="0.1" />
+                <polyline
+                  fill="none"
+                  stroke="var(--primary)"
+                  strokeWidth="2.5"
+                  strokeLinejoin="round"
+                  strokeLinecap="round"
+                  points={polyStr}
+                />
+                {noktalar.map((p, i) => (
+                  <g key={p.item.id || i}>
+                    <circle
+                      cx={p.x}
+                      cy={p.y}
+                      r="4.5"
+                      fill="var(--bg-surface)"
+                      stroke="var(--primary)"
+                      strokeWidth="2.5"
+                    >
+                      <title>{`${p.item.tarih}: ${p.item.puan}/5 (${p.item.etiket || ""})${p.item.not ? " — " + p.item.not : ""}`}</title>
+                    </circle>
+                  </g>
+                ))}
+              </svg>
+            );
+          })()}
         </div>
       )}
 

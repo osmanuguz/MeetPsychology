@@ -1,16 +1,73 @@
-# React + Vite
+# MeetPsychology — Online Psikolojik Danışmanlık & İyi Oluş Platformu
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+**MeetPsychology**, yeterlilik sınavından geçmiş onaylı psikolog/danışmanlar ile danışanları KVKK uyumlu ve güvenli bir çevrimiçi ortamda buluşturan, WebRTC tabanlı canlı görüntülü görüşme, günlük duygu durumu takibi, rehberli nefes egzersizleri ve yalnızca psikoloji odaklı 7/24 yapay zeka ön-destek asistanı sunan modern bir web uygulamasıdır (PWA).
 
-Currently, two official plugins are available:
+---
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Öne Çıkan Özellikler
 
-## React Compiler
+### Danışan Deneyimi
+- **Akıllı Uzman Eşleştirme Sihirbazı:** 3 kısa soruyla öncelikli konu, gün ve saat dilimine en uygun onaylı uzmanları yüzdelik uyum skoruyla önerir.
+- **Uzman Keşfi, Profil & Yorumlar:** Uzmanlık alanına göre arama/filtreleme, favori uzman listesi, biyografi, çalışma günleri ve önceki danışan değerlendirmeleri.
+- **Esnek Randevu Yönetimi:** Uzmanın açık gün ve saat slotlarından çakışmasız randevu alma, tarih/saat değiştirme (erteleme), iptal etme ve tek tıkla **Google Takvim'e Ekle**.
+- **Yaklaşan Seans Geri Sayımı & Hatırlatıcı:** Onaylı en yakın randevu için canlı geri sayım kartı ve tarayıcı bildirim hatırlatıcısı.
+- **Seans Öncesi Hazırlık & Hızlı Mesajlaşma:** Seans öncesi anamnez/hazırlık formu doldurma ve onaylı randevu üzerinden ön mesajlaşma.
+- **İyi Oluş & Farkındalık Araçları:**
+  - Günlük **Duygu Durumu Takibi (Mood Tracker)** + son 14 kayıtlık **SVG Trend Grafiği** (uzmanla paylaşım izni kontrolüyle).
+  - Animasyonlu **4-7-8** ve **Kutu Nefesi (4-4-4-4)** egzersiz aracı.
+  - Farkındalık amaçlı **Kısa Stres & İyi Oluş Öz-Değerlendirme Ölçeği**.
+  - Veritabanı seviyesinde yalnızca danışana açık **Özel Düşünce Günlüğü (Journaling)**.
+  - **Psikoeğitim & Uzman Rehber Yazıları** kütüphanesi.
+- **7/24 Psikoloji Odaklı Yapay Zeka Ön-Destek Asistanı:** Kapsam dışı soruları kibarca reddeden, kriz kelimelerinde 112 yönlendirmesi yapan ve sohbet geçmişini kullanıcıya özel saklayan Gemini destekli asistan.
+- **PDF / Yazdırılabilir Seans Özeti & KVKK Veri İndirme:** Uzmanın paylaştığı seans özetini PDF olarak yazdırma ve hesap verilerini tek tıkla JSON olarak dışa aktarma.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+### Uzman İş Akışı
+- **Süreli Yeterlilik Sınavı:** 20 soruluk, 15 dakikalık etik/KVKK/klinik sınav (85+ puan alan adaylar otomatik onaylanır).
+- **Takvim & Slot Yönetimi:** Haftalık çalışma günleri (`Pzt–Paz`) ve günlük randevu saat dilimleri (özel saat ekleme dahil).
+- **Özet İstatistik Kartları & Canlı Bildirimler:** Onay bekleyen talepler, onaylı seanslar, tekil danışan sayısı, memnuniyet puanı ve yeni talep/iptal/erteleme için anlık *Toast* + hafif ses uyarısı.
+- **Danışan Kartı & İki Katmanlı Not Sistemi:**
+  - **Özel Klinik Not Defteri (`privateExpertNotes`):** Veritabanı kurallarıyla danışana tamamen kapalı kalıcı uzman notları.
+  - **Seans Özeti & Haftalık Öneriler:** Danışanın kendi panelinden okuyup PDF alabildiği seans sonrası öneriler.
+- **Psikoeğitim İçerik Yayını:** Onaylı uzmanların platformda kısa bilgilendirici rehber yazıları paylaşabilmesi.
 
-## Expanding the ESLint configuration
+### Canlı Seans Odası (WebRTC)
+- Kayıt altına alınmayan uçtan uca canlı görüntülü ve sesli görüşme.
+- 50 dakikalık canlı seans kronometresi (son 5 dakikada sessiz görsel uyarı).
+- Canlı kamera/mikrofon cihaz seçimi ve tek tıkla **Bağlantıyı Yenile**.
+- Seans içi anlık mesajlaşma ve görüşme sonu danışan puanlama akışı.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+### Yönetim, Güvenlik & Erişilebilirlik
+- **Gelişmiş Admin Paneli:** Toplam danışan, aktif uzman, randevu kırılımı ve platform memnuniyeti istatistikleri, uzman başvuru ve randevu yönetimi.
+- **Firestore Güvenlik Kuralları (`firestore.rules`):** Rol ve sahiplik temelli koleksiyon koruması (`privateExpertNotes`, `moodLogs`, `aiChats`, `appointments`).
+- **Arayüz & Erişilebilirlik:** Tanıtım sayfası (*Landing Page*), Açık/Koyu tema (*Dark Mode*), yazı boyutu büyütme (`A+ / A-`), sabit **Acil Destek** kriz yardım penceresi, **PWA** kurulum desteği ve `React.lazy` paket bölme.
+
+---
+
+## Teknoloji Yığını
+
+- **Frontend:** React 19, Vite 8 (Rolldown code splitting), CSS Custom Properties
+- **Backend & Veritabanı:** Firebase Authentication (E-posta/Şifre + Google + Şifre Sıfırlama), Cloud Firestore
+- **Gerçek Zamanlı İletişim:** WebRTC (STUN + Firestore signaling)
+- **Yapay Zeka:** Google Gemini API (`gemini-3.5-flash-lite`)
+- **Yayın & PWA:** Vercel, Web App Manifest, Service Worker
+
+---
+
+## Yerel Kurulum
+
+```bash
+# 1. Bağımlılıkları yükleyin
+npm install
+
+# 2. Proje kökünde .env.local dosyası oluşturun ve Gemini API anahtarınızı ekleyin
+# VITE_GEMINI_API_KEY=your_gemini_api_key
+
+# 3. Geliştirme sunucusunu başlatın
+npm run dev
+
+# 4. Üretim derlemesi alın
+npm run build
+```
+
+### Firestore Güvenlik Kuralları
+Proje kökündeki `firestore.rules` dosyasını **Firebase Console → Firestore Database → Rules** sekmesine yapıştırıp **Publish** ederek veritabanı güvenliğini aktif edebilirsiniz.
