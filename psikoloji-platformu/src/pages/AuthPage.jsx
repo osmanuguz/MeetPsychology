@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useAuth } from "../context/AuthContext";
+import { useLanguage } from "../context/LanguageContext";
 import KvkkModal from "../components/KvkkModal";
 
 export default function AuthPage({
@@ -10,6 +11,7 @@ export default function AuthPage({
   temaDegistir,
 }) {
   const { login, register, loginWithGoogle, resetPassword } = useAuth();
+  const { dil, dilDegistir, t } = useLanguage();
   const [isLogin, setIsLogin] = useState(baslangicLogin);
   const [role, setRole] = useState(baslangicRolu);
   const [adSoyad, setAdSoyad] = useState("");
@@ -101,33 +103,36 @@ export default function AuthPage({
               padding: 0,
             }}
           >
-            ← Tanıtım Sayfası
+            {t("backToLanding")}
           </button>
         ) : (
           <span />
         )}
-        {temaDegistir && (
-          <button type="button" onClick={temaDegistir} className="btn btn-secondary btn-sm">
-            {tema === "dark" ? "☀️ Açık" : "🌙 Koyu"}
+        <div style={{ display: "flex", gap: "6px" }}>
+          <button type="button" onClick={dilDegistir} className="btn btn-secondary btn-sm">
+            🌐 {dil === "tr" ? "EN" : "TR"}
           </button>
-        )}
+          {temaDegistir && (
+            <button type="button" onClick={temaDegistir} className="btn btn-secondary btn-sm">
+              {tema === "dark" ? t("themeLight") : t("themeDark")}
+            </button>
+          )}
+        </div>
       </div>
 
       <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "18px" }}>
         <div className="brand-mark">MP</div>
         <div>
           <div className="brand-title">MeetPsychology</div>
-          <div className="brand-sub">Güvenli Psikolojik Danışmanlık & Destek</div>
+          <div className="brand-sub">{t("authSubtitle")}</div>
         </div>
       </div>
 
       <h2 style={{ margin: "0 0 6px", fontSize: "21px", fontWeight: 800 }}>
-        {isLogin ? "Tekrar Hoş Geldin" : "Hesap Oluştur"}
+        {isLogin ? t("authLoginTitle") : t("authRegisterTitle")}
       </h2>
       <p style={{ margin: "0 0 18px", fontSize: "13.5px", color: "var(--text-muted)" }}>
-        {isLogin
-          ? "Randevularına, seans odana veya destek asistanına erişmek için giriş yap."
-          : "Danışan veya uzman olarak platforma katıl."}
+        {isLogin ? t("authLoginDesc") : t("authRegisterDesc")}
       </p>
 
       {bilgi && <div className="alert-success">{bilgi}</div>}

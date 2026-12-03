@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { TEMEL_REHBERLER } from "../data/psychoeducationGuides";
+import { useLanguage } from "../context/LanguageContext";
 
 export default function LandingPage({
   onAuthAc,
@@ -10,6 +11,7 @@ export default function LandingPage({
   pwaKurulabilir,
   pwaKur,
 }) {
+  const { dil, dilDegistir, t } = useLanguage();
   const [seciliRehber, setSeciliRehber] = useState(null);
   const adimlar = [
     {
@@ -58,16 +60,19 @@ export default function LandingPage({
           <div className="brand-mark">MP</div>
           <div>
             <div className="brand-title">MeetPsychology</div>
-            <div className="brand-sub">Online Psikolojik Danışmanlık & İyi Oluş Platformu</div>
+            <div className="brand-sub">{t("brandSubLanding")}</div>
           </div>
         </div>
 
         <div className="user-pill-row">
           {pwaKurulabilir && (
             <button type="button" onClick={pwaKur} className="btn btn-secondary btn-sm">
-              📲 Uygulamayı Kur
+              {t("installApp")}
             </button>
           )}
+          <button type="button" onClick={dilDegistir} className="btn btn-secondary btn-sm">
+            🌐 {dil === "tr" ? "EN" : "TR"}
+          </button>
           {yaziBoyutuDegistir && (
             <button
               type="button"
@@ -79,21 +84,21 @@ export default function LandingPage({
             </button>
           )}
           <button type="button" onClick={temaDegistir} className="btn btn-secondary btn-sm">
-            {tema === "dark" ? "☀️ Açık Tema" : "🌙 Koyu Tema"}
+            {tema === "dark" ? t("themeLightFull") : t("themeDarkFull")}
           </button>
           <button
             type="button"
             onClick={() => onAuthAc(true, "danisan")}
             className="btn btn-secondary btn-sm"
           >
-            Giriş Yap
+            {t("login")}
           </button>
           <button
             type="button"
             onClick={() => onAuthAc(false, "danisan")}
             className="btn btn-primary btn-sm"
           >
-            Hemen Başla
+            {t("getStarted")}
           </button>
         </div>
       </header>
@@ -112,16 +117,15 @@ export default function LandingPage({
               marginBottom: "14px",
             }}
           >
-            KVKK Uyumlu • Doğrulanmış Uzmanlar • 7/24 Ön-Destek
+            {t("heroBadge")}
           </div>
 
           <h1 style={{ margin: "0 0 14px", fontSize: "clamp(26px, 4vw, 38px)", fontWeight: 800, lineHeight: 1.2 }}>
-            Kendinizi iyi hissetme yolculuğunda güvenilir uzmanlarla buluşun.
+            {t("heroTitle")}
           </h1>
 
           <p style={{ margin: "0 0 24px", fontSize: "15.5px", lineHeight: 1.65, color: "rgba(255, 255, 255, 0.88)" }}>
-            MeetPsychology; yeterlilik sınavından geçmiş uzmanlarla kayıt tutulmayan canlı görüntülü seansları, günlük
-            duygu durumu takibini, nefes egzersizlerini ve psikoloji odaklı yapay zeka ön-desteğini tek çatı altında sunar.
+            {t("heroDesc")}
           </p>
 
           <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
@@ -131,7 +135,7 @@ export default function LandingPage({
               className="btn btn-light"
               style={{ padding: "12px 20px", fontSize: "14px" }}
             >
-              Danışan Olarak Başla
+              {t("ctaClient")}
             </button>
             <button
               type="button"
@@ -145,7 +149,7 @@ export default function LandingPage({
                 borderColor: "rgba(255, 255, 255, 0.3)",
               }}
             >
-              Psikolog / Uzman Başvurusu
+              {t("ctaExpert")}
             </button>
           </div>
         </div>
@@ -153,7 +157,7 @@ export default function LandingPage({
 
       <section style={{ marginBottom: "32px" }}>
         <div className="section-header" style={{ marginTop: 0 }}>
-          <h2 className="section-title">Nasıl Çalışır?</h2>
+          <h2 className="section-title">{t("howItWorks")}</h2>
         </div>
         <div className="feature-grid">
           {adimlar.map((a) => (

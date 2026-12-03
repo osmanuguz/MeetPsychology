@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { ToastProvider } from "./context/ToastContext";
+import { LanguageProvider, useLanguage } from "./context/LanguageContext";
 import CrisisSupportButton from "./components/CrisisSupportButton";
 
 const LandingPage = lazy(() => import("./pages/LandingPage"));
@@ -18,10 +19,11 @@ const rolEtiketi = {
 };
 
 function YukleniyorKart() {
+  const { t } = useLanguage();
   return (
     <div className="app-shell" style={{ textAlign: "center", paddingTop: "64px" }}>
       <div className="card" style={{ maxWidth: "360px", margin: "0 auto", color: "var(--text-muted)", fontSize: "14px" }}>
-        Sayfa yükleniyor...
+        {t("loadingPage")}
       </div>
     </div>
   );
@@ -29,6 +31,7 @@ function YukleniyorKart() {
 
 function AnaYonlendirici() {
   const { user, userData, logout } = useAuth();
+  const { dil, dilDegistir, t } = useLanguage();
   const [profilAcik, setProfilAcik] = useState(false);
   const [kurulumOlayi, setKurulumOlayi] = useState(null);
   const [authGorunumu, setAuthGorunumu] = useState({
@@ -138,20 +141,28 @@ function AnaYonlendirici() {
           <div className="brand-mark">MP</div>
           <div>
             <div className="brand-title">MeetPsychology</div>
-            <div className="brand-sub">Online Danışmanlık & Destek Platformu</div>
+            <div className="brand-sub">{t("brandSub")}</div>
           </div>
         </div>
 
         <div className="user-pill-row">
           <span className="user-greeting">
-            Hoş geldin, <strong>{userData.adSoyad}</strong>
+            {t("welcome")} <strong>{userData.adSoyad}</strong>
           </span>
-          <span className="role-badge">{rolEtiketi[userData.role] || userData.role}</span>
+          <span className="role-badge">{t(`role_${userData.role}`) || rolEtiketi[userData.role] || userData.role}</span>
           {kurulumOlayi && (
             <button type="button" onClick={pwaKur} className="btn btn-secondary btn-sm">
-              📲 Kur
+              {t("installShort")}
             </button>
           )}
+          <button
+            type="button"
+            onClick={dilDegistir}
+            title="Dil / Language"
+            className="btn btn-secondary btn-sm"
+          >
+            🌐 {dil === "tr" ? "EN" : "TR"}
+          </button>
           <button
             type="button"
             onClick={yaziBoyutuDegistir}
@@ -161,13 +172,13 @@ function AnaYonlendirici() {
             {yaziBoyutu === "large" ? "A-" : "A+"}
           </button>
           <button type="button" onClick={temaDegistir} className="btn btn-secondary btn-sm">
-            {tema === "dark" ? "☀️ Açık" : "🌙 Koyu"}
+            {tema === "dark" ? t("themeLight") : t("themeDark")}
           </button>
           <button onClick={() => setProfilAcik(true)} className="btn btn-secondary btn-sm">
-            Profilim
+            {t("profile")}
           </button>
           <button onClick={logout} className="btn btn-secondary btn-sm">
-            Çıkış Yap
+            {t("logout")}
           </button>
         </div>
       </header>
@@ -223,10 +234,12 @@ function AnaYonlendirici() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <ToastProvider>
-        <AnaYonlendirici />
-      </ToastProvider>
-    </AuthProvider>
+    <LanguageProvider>
+      <AuthProvider>
+        <ToastProvider>
+          <AnaYonlendirici />
+        </ToastProvider>
+      </AuthProvider>
+    </LanguageProvider>
   );
 }

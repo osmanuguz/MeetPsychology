@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useLanguage } from "../context/LanguageContext";
 
 const ACIL_HATLAR = [
   {
@@ -19,6 +20,7 @@ const ACIL_HATLAR = [
 ];
 
 export default function CrisisSupportButton() {
+  const { t } = useLanguage();
   const [acik, setAcik] = useState(false);
 
   return (
@@ -26,7 +28,7 @@ export default function CrisisSupportButton() {
       <button
         type="button"
         onClick={() => setAcik(true)}
-        aria-label="Acil Destek ve Kriz Yardım Hatları"
+        aria-label={t("crisisTitle")}
         style={{
           position: "fixed",
           bottom: "20px",
@@ -47,7 +49,7 @@ export default function CrisisSupportButton() {
         }}
       >
         <span>🆘</span>
-        <span>Acil Destek</span>
+        <span>{t("crisisBtn")}</span>
       </button>
 
       {acik && (
@@ -67,14 +69,14 @@ export default function CrisisSupportButton() {
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "12px", marginBottom: "12px" }}>
               <div>
                 <h3 className="section-title" style={{ margin: 0, color: "var(--danger-text)" }}>
-                  Acil Destek & Kriz Yardım Hatları
+                  {t("crisisTitle")}
                 </h3>
                 <p style={{ margin: "4px 0 0", fontSize: "13px", color: "var(--text-muted)" }}>
-                  Yalnız değilsiniz. Şu an kendinizi güvende hissetmiyorsanız lütfen hemen profesyonel destek alın.
+                  {t("crisisDesc")}
                 </p>
               </div>
               <button type="button" onClick={() => setAcik(false)} className="btn btn-secondary btn-sm">
-                Kapat
+                {t("close")}
               </button>
             </div>
 

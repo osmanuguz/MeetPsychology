@@ -28,6 +28,7 @@ import {
   HAFTA_GUNLERI,
   VARSAYILAN_CALISMA_GUNLERI,
 } from "../utils/calendar";
+import { epostaBildirimiGonder } from "../utils/emailNotify";
 
 const VARSAYILAN_UZMAN_SAATLERI = ["10:00", "11:00", "14:00", "15:00", "16:00"];
 
@@ -502,8 +503,10 @@ export default function ClientDashboard() {
       await addDoc(collection(db, "appointments"), {
         danisanId: user.uid,
         danisanAdi: userData.adSoyad,
+        danisanEmail: user.email || userData.email || "",
         uzmanId: seciliUzman.id,
         uzmanAdi: seciliUzman.adSoyad,
+        uzmanEmail: seciliUzman.email || "",
         uzmanlik: seciliUzman.uzmanlik || "",
         tarih,
         saat,
@@ -511,6 +514,20 @@ export default function ClientDashboard() {
         status: "bekliyor",
         olusturulmaTarihi: new Date().toISOString(),
       });
+
+      if (seciliUzman.email) {
+        epostaBildirimiGonder({
+          to: seciliUzman.email,
+          subject: `Yeni Randevu Talebi — ${userData.adSoyad}`,
+          baslik: "Yeni Randevu Talebiniz Var",
+          mesaj: `${userData.adSoyad} sizinle yeni bir online seans randevusu talep etti.`,
+          detaylar: [
+            `Tarih: ${tarih}`,
+            `Saat: ${saat}`,
+            `Danışan Notu: ${notMetni.trim() || "Belirtilmedi"}`,
+          ],
+        });
+      }
 
       setMesaj(`${seciliUzman.adSoyad} için ${tarih} ${saat} randevu talebiniz oluşturuldu.`);
       setSeciliUzman(null);

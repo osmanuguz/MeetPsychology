@@ -16,12 +16,37 @@ import {
 import { db } from "../firebase";
 import { useAuth } from "../context/AuthContext";
 
-const servers = {
-  iceServers: [
+function iceSunuculariHazirla() {
+  const iceServers = [
     { urls: ["stun:stun1.l.google.com:19302", "stun:stun2.l.google.com:19302"] },
-  ],
-  iceCandidatePoolSize: 10,
-};
+  ];
+
+  const turnUrlEnv = import.meta.env.VITE_TURN_URL;
+  const turnUser = import.meta.env.VITE_TURN_USERNAME;
+  const turnPass = import.meta.env.VITE_TURN_CREDENTIAL;
+
+  if (turnUrlEnv) {
+    const urls = turnUrlEnv
+      .split(",")
+      .map((u) => u.trim())
+      .filter(Boolean);
+    if (urls.length > 0) {
+      iceServers.push({
+        urls,
+        ...(turnUser ? { username: turnUser } : {}),
+        ...(turnPass ? { credential: turnPass } : {}),
+      });
+    }
+  }
+
+  return {
+    iceServers,
+    iceCandidatePoolSize: 10,
+  };
+}
+
+const servers = iceSunuculariHazirla();
+const turnAktifMi = Boolean(import.meta.env.VITE_TURN_URL);
 
 const SEANS_HEDEF_SANIYE = 50 * 60; // 50 dakika
 
@@ -38,6 +63,7 @@ export default function SessionRoom({ randevu, kapat, onSeansBitti }) {
   const sonlandirmaBasladiRef = useRef(false);
 
   const [cagriDurumu, setCagriDurumu] = useState("hazir");
+  const [iceDurumu, setIceDurumu] = useState("");
   const [gecenSaniye, setGecenSaniye] = useState(0);
   const [seansSonlandi, setSeansSonlandi] = useState(false);
   const [sonlandiranKisi, setSonlandiranKisi] = useState("");
@@ -243,6 +269,16 @@ export default function SessionRoom({ randevu, kapat, onSeansBitti }) {
         remoteStream.addTrack(track);
       });
       setCagriDurumu("bagli");
+    };
+
+    pc.oniceconnectionstatechange = () => {
+      const durum = pc.iceConnectionState;
+      setIceDurumu(durum);
+      if (durum === "failed" || durum === "disconnected") {
+        setHata("Ağ bağlantısında kesinti algılandı. 'Bağlantıyı Yenile' butonunu deneyebilirsiniz.");
+      } else if (durum === "connected" || durum === "completed") {
+        setHata("");
+      }
     };
 
     return pc;
@@ -534,7 +570,11 @@ export default function SessionRoom({ randevu, kapat, onSeansBitti }) {
             Canlı Seans Odası — {isUzman ? randevu.danisanAdi : randevu.uzmanAdi}
           </h3>
           <p className="page-subtitle" style={{ margin: 0 }}>
-            Randevu: {randevu.tarih} — {randevu.saat} • Görüşmeler KVKK gereği kayıt altına alınmaz.
+            Randevu: {randevu.tarih} — {randevu.saat} • Görüşmeler KVKK gereği kayıt altına alınmaz •{" "}
+            <strong style={{ color: turnAktifMi ? "var(--success-text)" : "var(--text-muted)" }}>
+              {turnAktifMi ? "STUN + TURN Relay Aktif" : "WebRTC STUN"}
+            </strong>
+            {iceDurumu && ` (${iceDurumu})`}
           </p>
         </div>
         <button

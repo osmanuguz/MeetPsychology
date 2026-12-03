@@ -39,7 +39,8 @@
 ### Yönetim, Güvenlik & Erişilebilirlik
 - **Gelişmiş Admin Paneli:** Toplam danışan, aktif uzman, randevu kırılımı ve platform memnuniyeti istatistikleri, uzman başvuru ve randevu yönetimi.
 - **Firestore Güvenlik Kuralları (`firestore.rules`):** Rol ve sahiplik temelli koleksiyon koruması (`privateExpertNotes`, `moodLogs`, `aiChats`, `appointments`).
-- **Arayüz & Erişilebilirlik:** Tanıtım sayfası (*Landing Page*), Açık/Koyu tema (*Dark Mode*), yazı boyutu büyütme (`A+ / A-`), sabit **Acil Destek** kriz yardım penceresi, **PWA** kurulum desteği ve `React.lazy` paket bölme.
+- **Arayüz & Erişilebilirlik:** Tanıtım sayfası (*Landing Page*), Açık/Koyu tema (*Dark Mode*), **TR / EN dil geçişi**, yazı boyutu büyütme (`A+ / A-`), sabit **Acil Destek** kriz yardım penceresi, **PWA** kurulum desteği ve `React.lazy` paket bölme.
+- **Üretim Altyapısı:** Vercel Serverless e-posta bildirimi (`api/send-email.js` — Resend API) ve kurumsal/mobil ağlar için yapılandırılabilir **WebRTC TURN Relay** desteği.
 
 ---
 
@@ -59,8 +60,16 @@
 # 1. Bağımlılıkları yükleyin
 npm install
 
-# 2. Proje kökünde .env.local dosyası oluşturun ve Gemini API anahtarınızı ekleyin
-# VITE_GEMINI_API_KEY=your_gemini_api_key
+# 2. Proje kökünde .env.local dosyası oluşturun (veya Vercel Environment Variables kısmına ekleyin)
+# Zorunlu (AI Asistan için):
+#   VITE_GEMINI_API_KEY=your_gemini_api_key
+# Opsiyonel (Otomatik E-posta Bildirimleri — Resend):
+#   RESEND_API_KEY=re_xxxxxxxxx
+#   RESEND_FROM="MeetPsychology <onboarding@resend.dev>"
+# Opsiyonel (WebRTC TURN Relay Sunucusu — sıkı ağlar için):
+#   VITE_TURN_URL=turn:global.relay.metered.ca:80,turns:global.relay.metered.ca:443
+#   VITE_TURN_USERNAME=your_turn_username
+#   VITE_TURN_CREDENTIAL=your_turn_password
 
 # 3. Geliştirme sunucusunu başlatın
 npm run dev

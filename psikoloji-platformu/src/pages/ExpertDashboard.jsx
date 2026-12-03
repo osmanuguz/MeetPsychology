@@ -23,6 +23,7 @@ import {
   HAFTA_GUNLERI,
   VARSAYILAN_CALISMA_GUNLERI,
 } from "../utils/calendar";
+import { epostaBildirimiGonder } from "../utils/emailNotify";
 
 const VARSAYILAN_SAATLER = [
   "09:00", "10:00", "11:00", "12:00",
@@ -202,6 +203,27 @@ export default function ExpertDashboard() {
         status: yeniDurum,
         iptalEden: yeniDurum === "iptal" ? "uzman" : "",
       });
+
+      const hedef = randevular.find((r) => r.id === id);
+      if (hedef?.danisanEmail) {
+        if (yeniDurum === "onaylandi") {
+          epostaBildirimiGonder({
+            to: hedef.danisanEmail,
+            subject: `Randevunuz Onaylandı — ${userData.adSoyad}`,
+            baslik: "Randevunuz Onaylandı",
+            mesaj: `${userData.adSoyad}, talep ettiğiniz seans randevusunu onayladı. Seans saatinde panelinizden canlı odaya katılabilirsiniz.`,
+            detaylar: [`Uzman: ${userData.adSoyad}`, `Tarih: ${hedef.tarih}`, `Saat: ${hedef.saat}`],
+          });
+        } else if (yeniDurum === "iptal") {
+          epostaBildirimiGonder({
+            to: hedef.danisanEmail,
+            subject: `Randevu Güncellemesi — ${userData.adSoyad}`,
+            baslik: "Randevunuz İptal Edildi",
+            mesaj: `${userData.adSoyad} ile planlanan randevunuz iptal edildi. Panelinizden yeni bir müsait saat seçebilirsiniz.`,
+            detaylar: [`Tarih: ${hedef.tarih}`, `Saat: ${hedef.saat}`],
+          });
+        }
+      }
     } catch (err) {
       setHata("Randevu güncellenemedi: " + err.message);
     }
