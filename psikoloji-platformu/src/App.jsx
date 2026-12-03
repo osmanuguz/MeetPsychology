@@ -1,9 +1,11 @@
+import { useState } from "react";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import AuthPage from "./pages/AuthPage";
 import ExamPage from "./pages/ExamPage";
 import AdminPanel from "./pages/AdminPanel";
 import ClientDashboard from "./pages/ClientDashboard";
 import ExpertDashboard from "./pages/ExpertDashboard";
+import ProfileModal from "./components/ProfileModal";
 
 const rolEtiketi = {
   admin: "Yönetici",
@@ -13,6 +15,7 @@ const rolEtiketi = {
 
 function AnaYonlendirici() {
   const { user, userData, logout } = useAuth();
+  const [profilAcik, setProfilAcik] = useState(false);
 
   if (!user || !userData) return <AuthPage />;
 
@@ -32,11 +35,20 @@ function AnaYonlendirici() {
             Hoş geldin, <strong>{userData.adSoyad}</strong>
           </span>
           <span className="role-badge">{rolEtiketi[userData.role] || userData.role}</span>
+          <button onClick={() => setProfilAcik(true)} className="btn btn-secondary btn-sm">
+            Profilim
+          </button>
           <button onClick={logout} className="btn btn-secondary btn-sm">
             Çıkış Yap
           </button>
         </div>
       </header>
+
+      <ProfileModal
+        key={profilAcik ? "acik" : "kapali"}
+        acik={profilAcik}
+        kapat={() => setProfilAcik(false)}
+      />
 
       {userData.role === "admin" && <AdminPanel />}
 

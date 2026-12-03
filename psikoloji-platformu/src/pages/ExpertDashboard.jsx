@@ -7,6 +7,7 @@ import {
   doc,
   updateDoc,
   getDoc,
+  getDocs,
   setDoc,
   serverTimestamp,
 } from "firebase/firestore";
@@ -40,6 +41,7 @@ export default function ExpertDashboard() {
   // Danışan Kartı ve Not Arşivi Modalı
   const [seciliDanisan, setSeciliDanisan] = useState(null);
   const [danisanNotu, setDanisanNotu] = useState("");
+  const [danisanMoodlari, setDanisanMoodlari] = useState([]);
   const [notYukleniyor, setNotYukleniyor] = useState(false);
   const [notKaydediliyor, setNotKaydediliyor] = useState(false);
 
@@ -108,16 +110,24 @@ export default function ExpertDashboard() {
   async function danisanKartiniAc(danisanId, danisanAdi) {
     setSeciliDanisan({ id: danisanId, adSoyad: danisanAdi });
     setDanisanNotu("");
+    setDanisanMoodlari([]);
     setNotYukleniyor(true);
     setHata("");
     try {
       const noteRef = doc(db, "privateExpertNotes", `${user.uid}_${danisanId}`);
-      const snap = await getDoc(noteRef);
+      const moodQ = query(collection(db, "moodLogs"), where("danisanId", "==", danisanId));
+      const [snap, moodSnap] = await Promise.all([getDoc(noteRef), getDocs(moodQ)]);
       if (snap.exists() && typeof snap.data().notMetni === "string") {
         setDanisanNotu(snap.data().notMetni);
       }
+      const paylasilanMoodlar = moodSnap.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .filter((m) => m.uzmanlaPaylas !== false)
+        .sort((a, b) => (b.tarih || "").localeCompare(a.tarih || ""))
+        .slice(0, 7);
+      setDanisanMoodlari(paylasilanMoodlar);
     } catch (err) {
-      setHata("Danışan notu okunamadı: " + err.message);
+      setHata("Danışan bilgileri okunamadı: " + err.message);
     } finally {
       setNotYukleniyor(false);
     }
@@ -229,6 +239,37 @@ export default function ExpertDashboard() {
                     </button>
                   </div>
                 </form>
+              )}
+            </div>
+
+            <div className="card-soft" style={{ marginBottom: "16px" }}>
+              <div style={{ fontWeight: 700, fontSize: "13.5px", marginBottom: "8px" }}>
+                Paylaşılan Duygu Durumu Özeti (Son 7 Kayıt)
+              </div>
+              {notYukleniyor ? (
+                <p style={{ fontSize: "13px", color: "var(--text-muted)", margin: 0 }}>Yükleniyor...</p>
+              ) : danisanMoodlari.length === 0 ? (
+                <p style={{ fontSize: "13px", color: "var(--text-muted)", margin: 0 }}>
+                  Danışanın paylaştığı duygu durumu kaydı bulunmuyor.
+                </p>
+              ) : (
+                <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                  {danisanMoodlari.map((m) => (
+                    <div
+                      key={m.id}
+                      style={{
+                        background: "#fff",
+                        border: "1px solid var(--border)",
+                        borderRadius: "8px",
+                        padding: "8px 10px",
+                        fontSize: "12.5px",
+                      }}
+                    >
+                      <strong>{m.tarih}</strong> — {m.emoji} {m.etiket} ({m.puan}/5)
+                      {m.not && <div style={{ color: "var(--text-muted)", marginTop: "2px" }}>“{m.not}”</div>}
+                    </div>
+                  ))}
+                </div>
               )}
             </div>
 

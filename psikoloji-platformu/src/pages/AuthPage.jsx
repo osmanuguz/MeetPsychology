@@ -3,7 +3,7 @@ import { useAuth } from "../context/AuthContext";
 import KvkkModal from "../components/KvkkModal";
 
 export default function AuthPage() {
-  const { login, register, loginWithGoogle } = useAuth();
+  const { login, register, loginWithGoogle, resetPassword } = useAuth();
   const [isLogin, setIsLogin] = useState(true);
   const [role, setRole] = useState("danisan");
   const [adSoyad, setAdSoyad] = useState("");
@@ -13,11 +13,14 @@ export default function AuthPage() {
   const [kvkkOnay, setKvkkOnay] = useState(false);
   const [acikRizaOnay, setAcikRizaOnay] = useState(false);
   const [modalAcik, setModalAcik] = useState(false);
+  const [bilgi, setBilgi] = useState("");
   const [hata, setHata] = useState("");
+  const [sifreGonderiliyor, setSifreGonderiliyor] = useState(false);
 
   async function handleSubmit(e) {
     e.preventDefault();
     setHata("");
+    setBilgi("");
 
     if (!isLogin && (!kvkkOnay || !acikRizaOnay)) {
       setHata("Devam etmek için KVKK Aydınlatma Metni ve Açık Rıza onaylarını işaretlemelisiniz.");
@@ -32,6 +35,25 @@ export default function AuthPage() {
       }
     } catch (err) {
       setHata("İşlem başarısız: " + err.message);
+    }
+  }
+
+  async function handleSifreSifirla() {
+    setHata("");
+    setBilgi("");
+    const temizEmail = email.trim();
+    if (!temizEmail) {
+      setHata("Şifre sıfırlama bağlantısı almak için önce e-posta adresinizi yazın.");
+      return;
+    }
+    setSifreGonderiliyor(true);
+    try {
+      await resetPassword(temizEmail);
+      setBilgi(`Şifre sıfırlama bağlantısı ${temizEmail} adresine gönderildi. Gelen kutunuzu ve spam klasörünü kontrol edin.`);
+    } catch (err) {
+      setHata("Şifre sıfırlama e-postası gönderilemedi: " + err.message);
+    } finally {
+      setSifreGonderiliyor(false);
     }
   }
 
@@ -75,6 +97,7 @@ export default function AuthPage() {
           : "Danışan veya uzman olarak platforma katıl."}
       </p>
 
+      {bilgi && <div className="alert-success">{bilgi}</div>}
       {hata && <div className="alert-error">{hata}</div>}
 
       <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
@@ -135,6 +158,27 @@ export default function AuthPage() {
           onChange={(e) => setPassword(e.target.value)}
           required
         />
+
+        {isLogin && (
+          <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "-4px" }}>
+            <button
+              type="button"
+              onClick={handleSifreSifirla}
+              disabled={sifreGonderiliyor}
+              style={{
+                background: "none",
+                border: "none",
+                color: "var(--primary)",
+                fontSize: "12.5px",
+                fontWeight: 600,
+                cursor: "pointer",
+                padding: 0,
+              }}
+            >
+              {sifreGonderiliyor ? "Gönderiliyor..." : "Şifremi Unuttum?"}
+            </button>
+          </div>
+        )}
 
         {!isLogin && (
           <div style={{ fontSize: "12.5px", color: "var(--text-muted)", display: "flex", flexDirection: "column", gap: "8px", marginTop: "2px" }}>

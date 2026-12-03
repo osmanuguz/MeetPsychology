@@ -7,8 +7,9 @@ import {
   onAuthStateChanged,
   GoogleAuthProvider,
   signInWithPopup,
+  sendPasswordResetEmail,
 } from "firebase/auth";
-import { doc, setDoc, getDoc } from "firebase/firestore";
+import { doc, setDoc, getDoc, updateDoc } from "firebase/firestore";
 
 const AuthContext = createContext();
 
@@ -90,6 +91,17 @@ export function AuthProvider({ children }) {
     return signOut(auth);
   }
 
+  function resetPassword(email) {
+    return sendPasswordResetEmail(auth, email);
+  }
+
+  async function updateProfile(guncelVeri) {
+    const targetUid = auth.currentUser?.uid;
+    if (!targetUid) throw new Error("Oturum bulunamadı.");
+    await updateDoc(doc(db, "users", targetUid), guncelVeri);
+    await refreshUserData(targetUid);
+  }
+
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       setUser(currentUser);
@@ -104,7 +116,19 @@ export function AuthProvider({ children }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, userData, register, login, loginWithGoogle, logout, refreshUserData }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        userData,
+        register,
+        login,
+        loginWithGoogle,
+        logout,
+        resetPassword,
+        updateProfile,
+        refreshUserData,
+      }}
+    >
       {!loading && children}
     </AuthContext.Provider>
   );

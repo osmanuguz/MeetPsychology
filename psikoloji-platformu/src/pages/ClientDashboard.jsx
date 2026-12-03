@@ -14,6 +14,7 @@ import {
 import { db } from "../firebase";
 import { useAuth } from "../context/AuthContext";
 import MediaPermissionCheck from "../components/MediaPermissionCheck";
+import MoodTracker from "../components/MoodTracker";
 import SessionRoom from "./SessionRoom";
 import AiSupportChat from "./AiSupportChat";
 
@@ -40,6 +41,13 @@ export default function ClientDashboard() {
   const [secilenPuan, setSecilenPuan] = useState(5);
   const [puanYorumu, setPuanYorumu] = useState("");
   const [puanGonderiliyor, setPuanGonderiliyor] = useState(false);
+
+  // Uzman arama / filtreleme ve profil modalı
+  const [aramaMetni, setAramaMetni] = useState("");
+  const [seciliUzmanlikFiltresi, setSeciliUzmanlikFiltresi] = useState("Tümü");
+  const [profilUzman, setProfilUzman] = useState(null);
+  const [uzmanYorumlari, setUzmanYorumlari] = useState([]);
+  const [yorumlarYukleniyor, setYorumlarYukleniyor] = useState(false);
 
   const bugunStr = new Date().toLocaleDateString("sv-SE");
 
@@ -114,6 +122,25 @@ export default function ClientDashboard() {
       setSecilenPuan(5);
       setPuanYorumu("");
       setPuanlanacakSeans(bitenRandevu);
+    }
+  }
+
+  async function uzmanProfiliniAc(uzman) {
+    setProfilUzman(uzman);
+    setUzmanYorumlari([]);
+    setYorumlarYukleniyor(true);
+    try {
+      const q = query(collection(db, "appointments"), where("uzmanId", "==", uzman.id));
+      const snap = await getDocs(q);
+      const yorumlar = snap.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .filter((r) => Number(r.danisanPuani) > 0)
+        .sort((a, b) => (b.olusturulmaTarihi || "").localeCompare(a.olusturulmaTarihi || ""));
+      setUzmanYorumlari(yorumlar);
+    } catch (err) {
+      setHata("Uzman yorumları yüklenemedi: " + err.message);
+    } finally {
+      setYorumlarYukleniyor(false);
     }
   }
 
@@ -234,8 +261,167 @@ export default function ClientDashboard() {
       ? seciliUzman.musaitSaatler
       : VARSAYILAN_UZMAN_SAATLERI;
 
+  const uzmanlikSecenekleri = [
+    "Tümü",
+    ...Array.from(
+      new Set(
+        uzmanlar
+          .map((u) => (u.uzmanlik || "").trim())
+          .filter(Boolean)
+      )
+    ),
+  ];
+
+  const filtrelenmisUzmanlar = uzmanlar.filter((u) => {
+    const arama = aramaMetni.trim().toLowerCase();
+    const uzmanlikUygun =
+      seciliUzmanlikFiltresi === "Tümü" ||
+      (u.uzmanlik || "").trim().toLowerCase() === seciliUzmanlikFiltresi.toLowerCase();
+    if (!uzmanlikUygun) return false;
+    if (!arama) return true;
+    const metin = `${u.adSoyad || ""} ${u.uzmanlik || ""} ${u.biyografi || ""}`.toLowerCase();
+    return metin.includes(arama);
+  });
+
   return (
     <div>
+      {/* Uzman Profili ve Yorumlar Modalı */}
+      {profilUzman && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            backgroundColor: "rgba(31, 23, 26, 0.65)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 1150,
+            padding: "16px",
+          }}
+        >
+          <div className="card" style={{ maxWidth: "580px", width: "100%", maxHeight: "88vh", overflowY: "auto" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "12px", marginBottom: "14px" }}>
+              <div>
+                <h3 className="section-title" style={{ margin: 0, color: "var(--primary)" }}>
+                  {profilUzman.adSoyad}
+                </h3>
+                <p style={{ margin: "4px 0 0", fontSize: "13.5px", color: "var(--text-muted)" }}>
+                  {profilUzman.uzmanlik || "Uzman"}
+                </p>
+              </div>
+              <button type="button" onClick={() => setProfilUzman(null)} className="btn btn-secondary btn-sm">
+                Kapat
+              </button>
+            </div>
+
+            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "16px" }}>
+              <span className="score-tag">Yeterlilik: {profilUzman.sinavPuani ?? "-"} / 100</span>
+              {profilUzman.degerlendirmeSayisi > 0 && (
+                <span className="score-tag" style={{ background: "#fff6e5", color: "#9a5b00" }}>
+                  ★ {profilUzman.ortalamaPuan} / 5 ({profilUzman.degerlendirmeSayisi} değerlendirme)
+                </span>
+              )}
+            </div>
+
+            <div className="card-soft" style={{ marginBottom: "16px" }}>
+              <div style={{ fontWeight: 700, fontSize: "13.5px", marginBottom: "6px" }}>Hakkında</div>
+              <p style={{ margin: 0, fontSize: "13.5px", color: "var(--text-main)", lineHeight: "1.6", whiteSpace: "pre-wrap" }}>
+                {profilUzman.biyografi?.trim()
+                  ? profilUzman.biyografi
+                  : "Uzman henüz kısa biyografi eklemedi."}
+              </p>
+            </div>
+
+            <div style={{ marginBottom: "16px" }}>
+              <div style={{ fontWeight: 700, fontSize: "13.5px", marginBottom: "8px" }}>
+                Açık Randevu Saatleri
+              </div>
+              <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                {(Array.isArray(profilUzman.musaitSaatler) && profilUzman.musaitSaatler.length > 0
+                  ? profilUzman.musaitSaatler
+                  : VARSAYILAN_UZMAN_SAATLERI
+                ).map((s) => (
+                  <span
+                    key={s}
+                    style={{
+                      padding: "4px 10px",
+                      borderRadius: "999px",
+                      fontSize: "12px",
+                      fontWeight: 600,
+                      background: "var(--bg-soft)",
+                      border: "1px solid var(--border)",
+                    }}
+                  >
+                    {s}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div style={{ marginBottom: "18px" }}>
+              <div style={{ fontWeight: 700, fontSize: "13.5px", marginBottom: "8px" }}>
+                Danışan Değerlendirmeleri ({uzmanYorumlari.length})
+              </div>
+              {yorumlarYukleniyor ? (
+                <p style={{ fontSize: "13px", color: "var(--text-muted)" }}>Yorumlar yükleniyor...</p>
+              ) : uzmanYorumlari.length === 0 ? (
+                <p style={{ fontSize: "13px", color: "var(--text-muted)", margin: 0 }}>
+                  Henüz danışan değerlendirmesi bulunmuyor.
+                </p>
+              ) : (
+                <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                  {uzmanYorumlari.map((y) => (
+                    <div
+                      key={y.id}
+                      style={{
+                        border: "1px solid var(--border)",
+                        borderRadius: "10px",
+                        padding: "10px 12px",
+                        background: "#fff",
+                        fontSize: "13px",
+                      }}
+                    >
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
+                        <strong style={{ color: "#9a5b00" }}>{y.danisanPuani} / 5 ★</strong>
+                        <span style={{ fontSize: "12px", color: "var(--text-muted)" }}>{y.tarih}</span>
+                      </div>
+                      {y.danisanYorumu ? (
+                        <p style={{ margin: "6px 0 0", color: "var(--text-main)", lineHeight: "1.5" }}>
+                          “{y.danisanYorumu}”
+                        </p>
+                      ) : (
+                        <p style={{ margin: "4px 0 0", fontSize: "12px", color: "var(--text-muted)" }}>
+                          Yorum bırakılmadan puanlandı.
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div style={{ display: "flex", gap: "8px", justifyContent: "flex-end" }}>
+              <button type="button" onClick={() => setProfilUzman(null)} className="btn btn-secondary">
+                Kapat
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSeciliUzman(profilUzman);
+                  setTarih("");
+                  setSaat("");
+                  setMesaj("");
+                  setHata("");
+                  setProfilUzman(null);
+                }}
+                className="btn btn-primary"
+              >
+                Bu Uzmandan Randevu Al
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {/* Görüşme sonu puanlama modalı */}
       {puanlanacakSeans && (
         <div
@@ -316,21 +502,81 @@ export default function ClientDashboard() {
       {mesaj && <div className="alert-success">{mesaj}</div>}
       {hata && <div className="alert-error">{hata}</div>}
 
+      <MoodTracker />
+
       <div className="section-header" style={{ marginTop: 0 }}>
         <h3 className="section-title">Onaylı Psikologlar ve Uzmanlar</h3>
       </div>
+
+      {/* Arama ve Uzmanlık Alanı Filtreleme */}
+      {uzmanlar.length > 0 && (
+        <div
+          className="card-soft"
+          style={{
+            marginBottom: "16px",
+            display: "flex",
+            flexDirection: "column",
+            gap: "10px",
+          }}
+        >
+          <input
+            type="text"
+            className="input-field"
+            placeholder="Uzman adı, uzmanlık alanı veya biyografi ara..."
+            value={aramaMetni}
+            onChange={(e) => setAramaMetni(e.target.value)}
+          />
+          {uzmanlikSecenekleri.length > 2 && (
+            <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+              {uzmanlikSecenekleri.map((alan) => {
+                const aktif = seciliUzmanlikFiltresi === alan;
+                return (
+                  <button
+                    key={alan}
+                    type="button"
+                    onClick={() => setSeciliUzmanlikFiltresi(alan)}
+                    className={aktif ? "btn btn-primary btn-sm" : "btn btn-secondary btn-sm"}
+                  >
+                    {alan}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
 
       {uzmanlar.length === 0 ? (
         <div className="card" style={{ color: "var(--text-muted)", fontSize: "14px" }}>
           Şu an aktif/onaylı uzman bulunmuyor.
         </div>
+      ) : filtrelenmisUzmanlar.length === 0 ? (
+        <div className="card" style={{ color: "var(--text-muted)", fontSize: "14px" }}>
+          Arama veya filtre kriterlerine uygun uzman bulunamadı.
+        </div>
       ) : (
         <div className="expert-grid">
-          {uzmanlar.map((u) => (
+          {filtrelenmisUzmanlar.map((u) => (
             <div key={u.id} className="expert-card">
               <div>
                 <h4 className="expert-name">{u.adSoyad}</h4>
                 <p className="expert-spec">{u.uzmanlik || "Uzman"}</p>
+                {u.biyografi?.trim() && (
+                  <p
+                    style={{
+                      margin: "8px 0 0",
+                      fontSize: "12.5px",
+                      color: "var(--text-muted)",
+                      lineHeight: "1.45",
+                      display: "-webkit-box",
+                      WebkitLineClamp: 2,
+                      WebkitBoxOrient: "vertical",
+                      overflow: "hidden",
+                    }}
+                  >
+                    {u.biyografi}
+                  </p>
+                )}
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
                 <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
@@ -341,18 +587,29 @@ export default function ClientDashboard() {
                     </span>
                   )}
                 </div>
-                <button
-                  onClick={() => {
-                    setSeciliUzman(u);
-                    setTarih("");
-                    setSaat("");
-                    setMesaj("");
-                    setHata("");
-                  }}
-                  className="btn btn-primary"
-                >
-                  Randevu Al
-                </button>
+                <div style={{ display: "flex", gap: "8px" }}>
+                  <button
+                    type="button"
+                    onClick={() => uzmanProfiliniAc(u)}
+                    className="btn btn-secondary btn-sm"
+                    style={{ flex: 1 }}
+                  >
+                    Profili Gör
+                  </button>
+                  <button
+                    onClick={() => {
+                      setSeciliUzman(u);
+                      setTarih("");
+                      setSaat("");
+                      setMesaj("");
+                      setHata("");
+                    }}
+                    className="btn btn-primary btn-sm"
+                    style={{ flex: 1 }}
+                  >
+                    Randevu Al
+                  </button>
+                </div>
               </div>
             </div>
           ))}
