@@ -17,6 +17,8 @@ import MediaPermissionCheck from "../components/MediaPermissionCheck";
 import SessionRoom from "./SessionRoom";
 import AiSupportChat from "./AiSupportChat";
 
+const VARSAYILAN_UZMAN_SAATLERI = ["10:00", "11:00", "14:00", "15:00", "16:00"];
+
 export default function ClientDashboard() {
   const { user, userData } = useAuth();
   const [uzmanlar, setUzmanlar] = useState([]);
@@ -24,8 +26,11 @@ export default function ClientDashboard() {
   const [seciliUzman, setSeciliUzman] = useState(null);
   const [aktifSeans, setAktifSeans] = useState(null);
   const [aiAcik, setAiAcik] = useState(false);
+
   const [tarih, setTarih] = useState("");
   const [saat, setSaat] = useState("");
+  const [doluSaatler, setDoluSaatler] = useState([]);
+  const [slotKontrolEdiliyor, setSlotKontrolEdiliyor] = useState(false);
   const [notMetni, setNotMetni] = useState("");
   const [mesaj, setMesaj] = useState("");
   const [hata, setHata] = useState("");
@@ -35,6 +40,8 @@ export default function ClientDashboard() {
   const [secilenPuan, setSecilenPuan] = useState(5);
   const [puanYorumu, setPuanYorumu] = useState("");
   const [puanGonderiliyor, setPuanGonderiliyor] = useState(false);
+
+  const bugunStr = new Date().toLocaleDateString("sv-SE");
 
   async function uzmanlariYukle() {
     try {
@@ -71,6 +78,35 @@ export default function ClientDashboard() {
 
     return () => unsub();
   }, [user.uid]);
+
+  // Seçili uzman ve tarih için dolu saatleri kontrol et
+  useEffect(() => {
+    async function doluSaatleriGetir() {
+      if (!seciliUzman || !tarih) {
+        setDoluSaatler([]);
+        return;
+      }
+      setSlotKontrolEdiliyor(true);
+      try {
+        const q = query(
+          collection(db, "appointments"),
+          where("uzmanId", "==", seciliUzman.id)
+        );
+        const snap = await getDocs(q);
+        const dolu = snap.docs
+          .map((d) => d.data())
+          .filter((r) => r.tarih === tarih && r.status !== "iptal")
+          .map((r) => r.saat);
+        setDoluSaatler(dolu);
+        setSaat((prev) => (dolu.includes(prev) ? "" : prev));
+      } catch (err) {
+        setHata("Müsaitlik kontrol edilemedi: " + err.message);
+      } finally {
+        setSlotKontrolEdiliyor(false);
+      }
+    }
+    doluSaatleriGetir();
+  }, [seciliUzman, tarih]);
 
   function seansBitisiniYakala(bitenRandevu) {
     setMesaj("Görüşme sonlandırıldı.");
@@ -142,11 +178,28 @@ export default function ClientDashboard() {
     setHata("");
 
     if (!seciliUzman || !tarih || !saat) {
-      setHata("Lütfen uzman, tarih ve saat seçin.");
+      setHata("Lütfen uzman, tarih ve müsait bir saat seçin.");
       return;
     }
 
     try {
+      // Son çakışma kontrolü
+      const q = query(
+        collection(db, "appointments"),
+        where("uzmanId", "==", seciliUzman.id)
+      );
+      const snap = await getDocs(q);
+      const cakismaVar = snap.docs
+        .map((d) => d.data())
+        .some((r) => r.tarih === tarih && r.saat === saat && r.status !== "iptal");
+
+      if (cakismaVar) {
+        setHata("Seçtiğiniz saat az önce doldu. Lütfen başka bir müsait saat seçin.");
+        setDoluSaatler((prev) => [...prev, saat]);
+        setSaat("");
+        return;
+      }
+
       await addDoc(collection(db, "appointments"), {
         danisanId: user.uid,
         danisanAdi: userData.adSoyad,
@@ -160,7 +213,7 @@ export default function ClientDashboard() {
         olusturulmaTarihi: new Date().toISOString(),
       });
 
-      setMesaj(`${seciliUzman.adSoyad} için randevu talebiniz oluşturuldu.`);
+      setMesaj(`${seciliUzman.adSoyad} için ${tarih} ${saat} randevu talebiniz oluşturuldu.`);
       setSeciliUzman(null);
       setTarih("");
       setSaat("");
@@ -176,14 +229,27 @@ export default function ClientDashboard() {
     iptal: "İptal / Reddedildi",
   };
 
+  const uzmanSaatListesi =
+    seciliUzman && Array.isArray(seciliUzman.musaitSaatler) && seciliUzman.musaitSaatler.length > 0
+      ? seciliUzman.musaitSaatler
+      : VARSAYILAN_UZMAN_SAATLERI;
+
   return (
     <div>
       {/* Görüşme sonu puanlama modalı */}
       {puanlanacakSeans && (
-        <div style={{
-          position: "fixed", inset: 0, backgroundColor: "rgba(31, 23, 26, 0.65)",
-          display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1100, padding: "16px"
-        }}>
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            backgroundColor: "rgba(31, 23, 26, 0.65)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 1100,
+            padding: "16px",
+          }}
+        >
           <div className="card" style={{ maxWidth: "460px", width: "100%", borderColor: "var(--primary)" }}>
             <h3 className="section-title" style={{ marginTop: 0, marginBottom: "6px", color: "var(--primary)" }}>
               Görüşmeyi Puanlayın
@@ -278,6 +344,8 @@ export default function ClientDashboard() {
                 <button
                   onClick={() => {
                     setSeciliUzman(u);
+                    setTarih("");
+                    setSaat("");
                     setMesaj("");
                     setHata("");
                   }}
@@ -292,33 +360,61 @@ export default function ClientDashboard() {
       )}
 
       {seciliUzman && (
-        <section className="card" style={{ maxWidth: "480px", marginTop: "24px", borderColor: "var(--primary)" }}>
+        <section className="card" style={{ maxWidth: "520px", marginTop: "24px", borderColor: "var(--primary)" }}>
           <h4 style={{ margin: "0 0 14px", fontSize: "16px", fontWeight: 700, color: "var(--primary)" }}>
             {seciliUzman.adSoyad} — Randevu Talebi
           </h4>
-          <form onSubmit={randevuOlustur} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+          <form onSubmit={randevuOlustur} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
             <label style={{ fontSize: "13px", fontWeight: 600 }}>
               Tarih
               <input
                 type="date"
+                min={bugunStr}
                 className="input-field"
                 value={tarih}
-                onChange={(e) => setTarih(e.target.value)}
+                onChange={(e) => {
+                  setTarih(e.target.value);
+                  setSaat("");
+                }}
                 required
                 style={{ marginTop: "5px" }}
               />
             </label>
-            <label style={{ fontSize: "13px", fontWeight: 600 }}>
-              Saat
-              <input
-                type="time"
-                className="input-field"
-                value={saat}
-                onChange={(e) => setSaat(e.target.value)}
-                required
-                style={{ marginTop: "5px" }}
-              />
-            </label>
+
+            <div>
+              <div style={{ fontSize: "13px", fontWeight: 600, marginBottom: "6px" }}>
+                Müsait Saatler {slotKontrolEdiliyor && <span style={{ fontWeight: 400, color: "var(--text-muted)" }}>(Kontrol ediliyor...)</span>}
+              </div>
+              {!tarih ? (
+                <p style={{ margin: 0, fontSize: "12.5px", color: "var(--text-muted)" }}>
+                  Müsait saatleri görmek için önce tarih seçin.
+                </p>
+              ) : (
+                <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                  {uzmanSaatListesi.map((slot) => {
+                    const dolu = doluSaatler.includes(slot);
+                    const secili = saat === slot;
+                    return (
+                      <button
+                        key={slot}
+                        type="button"
+                        disabled={dolu}
+                        onClick={() => setSaat(slot)}
+                        className={secili ? "btn btn-primary btn-sm" : "btn btn-secondary btn-sm"}
+                        style={{
+                          minWidth: "78px",
+                          textDecoration: dolu ? "line-through" : "none",
+                          opacity: dolu ? 0.45 : 1,
+                        }}
+                      >
+                        {slot} {dolu ? "(Dolu)" : ""}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
             <label style={{ fontSize: "13px", fontWeight: 600 }}>
               Kısa Not (İsteğe bağlı)
               <textarea
@@ -330,8 +426,9 @@ export default function ClientDashboard() {
                 style={{ marginTop: "5px" }}
               />
             </label>
+
             <div style={{ display: "flex", gap: "8px", marginTop: "4px" }}>
-              <button type="submit" className="btn btn-primary">
+              <button type="submit" className="btn btn-primary" disabled={!tarih || !saat}>
                 Randevuyu Gönder
               </button>
               <button type="button" onClick={() => setSeciliUzman(null)} className="btn btn-secondary">

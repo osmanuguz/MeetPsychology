@@ -23,6 +23,8 @@ const servers = {
   iceCandidatePoolSize: 10,
 };
 
+const SEANS_HEDEF_SANIYE = 50 * 60; // 50 dakika
+
 export default function SessionRoom({ randevu, kapat, onSeansBitti }) {
   const { user, userData } = useAuth();
   const isUzman = userData.role === "uzman";
@@ -36,6 +38,7 @@ export default function SessionRoom({ randevu, kapat, onSeansBitti }) {
   const sonlandirmaBasladiRef = useRef(false);
 
   const [cagriDurumu, setCagriDurumu] = useState("hazir");
+  const [gecenSaniye, setGecenSaniye] = useState(0);
   const [seansSonlandi, setSeansSonlandi] = useState(false);
   const [sonlandiranKisi, setSonlandiranKisi] = useState("");
   const [kalanSaniye, setKalanSaniye] = useState(3);
@@ -52,6 +55,21 @@ export default function SessionRoom({ randevu, kapat, onSeansBitti }) {
   const [mesajlar, setMesajlar] = useState([]);
   const [yeniMesaj, setYeniMesaj] = useState("");
   const mesajSonuRef = useRef(null);
+
+  function sureFormatla(toplamSaniye) {
+    const dk = Math.floor(toplamSaniye / 60);
+    const sn = toplamSaniye % 60;
+    return `${String(dk).padStart(2, "0")}:${String(sn).padStart(2, "0")}`;
+  }
+
+  // Seans bağlandığında 50 dakikalık kronometreyi çalıştır
+  useEffect(() => {
+    if (cagriDurumu !== "bagli") return;
+    const interval = setInterval(() => {
+      setGecenSaniye((prev) => prev + 1);
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [cagriDurumu]);
 
   function danisanAnaEkranaDon() {
     if (yonlendirildiRef.current) return;
@@ -199,6 +217,7 @@ export default function SessionRoom({ randevu, kapat, onSeansBitti }) {
   async function seansiBaslat() {
     setHata("");
     setBilgi("");
+    setGecenSaniye(0);
     sonlandirmaBasladiRef.current = false;
     setSeansSonlandi(false);
     setCagriDurumu("baglaniyor");
@@ -256,6 +275,7 @@ export default function SessionRoom({ randevu, kapat, onSeansBitti }) {
   async function seansaKatil() {
     setHata("");
     setBilgi("");
+    setGecenSaniye(0);
     sonlandirmaBasladiRef.current = false;
     setCagriDurumu("baglaniyor");
     try {
@@ -318,6 +338,7 @@ export default function SessionRoom({ randevu, kapat, onSeansBitti }) {
     if (localVideoRef.current) localVideoRef.current.srcObject = null;
     if (remoteVideoRef.current) remoteVideoRef.current.srcObject = null;
     setCagriDurumu("hazir");
+    setGecenSaniye(0);
     setKameraAcik(true);
     setMikrofonAcik(true);
   }
@@ -385,6 +406,9 @@ export default function SessionRoom({ randevu, kapat, onSeansBitti }) {
     setMikrofonAcik(!mikrofonAcik);
   }
 
+  const sonBesDakika = gecenSaniye >= SEANS_HEDEF_SANIYE - 300 && gecenSaniye < SEANS_HEDEF_SANIYE;
+  const sureDoldu = gecenSaniye >= SEANS_HEDEF_SANIYE;
+
   return (
     <div>
       <div className="section-header" style={{ marginTop: 0 }}>
@@ -437,7 +461,7 @@ export default function SessionRoom({ randevu, kapat, onSeansBitti }) {
         </div>
       )}
 
-      {/* Uzman ekranı: Aynı yerde kalır, sadece bilgi görür */}
+      {/* Uzman ekranı: Aynı yerde kalır */}
       {isUzman && seansSonlandi && (
         <div className="alert-error" style={{ borderWidth: "1.5px" }}>
           <strong>Görüşme sonlandırıldı.</strong> ({sonlandiranKisi} tarafından kapatıldı.) İsterseniz notlarınızı tamamlayıp panele dönebilirsiniz.
@@ -456,11 +480,51 @@ export default function SessionRoom({ randevu, kapat, onSeansBitti }) {
               playsInline
               style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "center top" }}
             />
+
+            {/* Seans Süre Sayacı */}
+            {cagriDurumu === "bagli" && (
+              <div
+                style={{
+                  position: "absolute",
+                  top: "12px",
+                  left: "12px",
+                  padding: "6px 12px",
+                  borderRadius: "999px",
+                  fontSize: "12.5px",
+                  fontWeight: 700,
+                  backdropFilter: "blur(8px)",
+                  background: sureDoldu
+                    ? "rgba(185, 37, 56, 0.9)"
+                    : sonBesDakika
+                      ? "rgba(184, 115, 24, 0.9)"
+                      : "rgba(23, 17, 19, 0.72)",
+                  color: "#fff",
+                  border: "1px solid rgba(255,255,255,0.2)",
+                }}
+              >
+                {sureFormatla(gecenSaniye)} / 50:00
+                {sonBesDakika && " • Son 5 dk"}
+                {sureDoldu && " • Süre Doldu"}
+              </div>
+            )}
+
             {cagriDurumu !== "bagli" && (
-              <div style={{
-                position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
-                gap: "10px", background: "rgba(11, 8, 9, 0.78)", fontSize: "14.5px", textAlign: "center", padding: "20px", lineHeight: "1.6"
-              }}>
+              <div
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: "10px",
+                  background: "rgba(11, 8, 9, 0.78)",
+                  fontSize: "14.5px",
+                  textAlign: "center",
+                  padding: "20px",
+                  lineHeight: "1.6",
+                }}
+              >
                 {seansSonlandi ? (
                   !isUzman ? (
                     <>
@@ -597,15 +661,17 @@ export default function SessionRoom({ randevu, kapat, onSeansBitti }) {
               })
             )}
             {seansSonlandi && (
-              <div style={{
-                textAlign: "center",
-                fontSize: "12px",
-                fontWeight: 700,
-                color: "var(--danger-text)",
-                background: "var(--danger-bg)",
-                padding: "8px 12px",
-                borderRadius: "8px",
-              }}>
+              <div
+                style={{
+                  textAlign: "center",
+                  fontSize: "12px",
+                  fontWeight: 700,
+                  color: "var(--danger-text)",
+                  background: "var(--danger-bg)",
+                  padding: "8px 12px",
+                  borderRadius: "8px",
+                }}
+              >
                 Görüşme sonlandırıldı.
               </div>
             )}
