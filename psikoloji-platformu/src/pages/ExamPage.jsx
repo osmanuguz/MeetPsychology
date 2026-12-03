@@ -127,7 +127,7 @@ export default function ExamPage() {
                     display: "flex", gap: "10px", alignItems: "flex-start", cursor: "pointer",
                     fontSize: "13.5px", padding: "10px 12px", borderRadius: "8px",
                     border: `1px solid ${secili ? "var(--primary)" : "var(--border)"}`,
-                    background: secili ? "var(--bg-accent-soft)" : "#fff",
+                    background: secili ? "var(--bg-accent-soft)" : "var(--bg-surface)",
                   }}
                 >
                   <input

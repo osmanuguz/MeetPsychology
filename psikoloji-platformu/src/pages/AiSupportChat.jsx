@@ -263,7 +263,7 @@ export default function AiSupportChat({ kapat }) {
                 key={idx}
                 style={{
                   alignSelf: benim ? "flex-end" : "flex-start",
-                  background: benim ? "var(--primary)" : "#fff",
+                  background: benim ? "var(--primary)" : "var(--bg-surface)",
                   color: benim ? "#fff" : "var(--text-main)",
                   border: benim ? "none" : "1px solid var(--border)",
                   padding: "12px 16px",
@@ -289,7 +289,7 @@ export default function AiSupportChat({ kapat }) {
           <div ref={mesajSonuRef} />
         </div>
 
-        <form onSubmit={mesajGonder} style={{ display: "flex", gap: "10px", padding: "12px 16px", borderTop: "1px solid var(--border)", background: "#fff" }}>
+        <form onSubmit={mesajGonder} style={{ display: "flex", gap: "10px", padding: "12px 16px", borderTop: "1px solid var(--border)", background: "var(--bg-surface)" }}>
           <input
             type="text"
             className="input-field"

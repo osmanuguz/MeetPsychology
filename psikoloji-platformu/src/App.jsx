@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { ToastProvider } from "./context/ToastContext";
+import LandingPage from "./pages/LandingPage";
 import AuthPage from "./pages/AuthPage";
 import ExamPage from "./pages/ExamPage";
 import AdminPanel from "./pages/AdminPanel";
@@ -17,8 +18,56 @@ const rolEtiketi = {
 function AnaYonlendirici() {
   const { user, userData, logout } = useAuth();
   const [profilAcik, setProfilAcik] = useState(false);
+  const [authGorunumu, setAuthGorunumu] = useState({
+    acik: false,
+    isLogin: true,
+    role: "danisan",
+  });
 
-  if (!user || !userData) return <AuthPage />;
+  const [tema, setTema] = useState(() => {
+    try {
+      return localStorage.getItem("meetpsychology_theme") || "light";
+    } catch {
+      return "light";
+    }
+  });
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", tema);
+    try {
+      localStorage.setItem("meetpsychology_theme", tema);
+    } catch {
+      // Sessizce geç
+    }
+  }, [tema]);
+
+  function temaDegistir() {
+    setTema((prev) => (prev === "dark" ? "light" : "dark"));
+  }
+
+  if (!user || !userData) {
+    if (!authGorunumu.acik) {
+      return (
+        <LandingPage
+          tema={tema}
+          temaDegistir={temaDegistir}
+          onAuthAc={(isLogin = true, role = "danisan") =>
+            setAuthGorunumu({ acik: true, isLogin, role })
+          }
+        />
+      );
+    }
+    return (
+      <AuthPage
+        key={`${authGorunumu.isLogin}-${authGorunumu.role}`}
+        baslangicLogin={authGorunumu.isLogin}
+        baslangicRolu={authGorunumu.role}
+        onGeriDon={() => setAuthGorunumu((prev) => ({ ...prev, acik: false }))}
+        tema={tema}
+        temaDegistir={temaDegistir}
+      />
+    );
+  }
 
   return (
     <div className="app-shell">
@@ -36,6 +85,9 @@ function AnaYonlendirici() {
             Hoş geldin, <strong>{userData.adSoyad}</strong>
           </span>
           <span className="role-badge">{rolEtiketi[userData.role] || userData.role}</span>
+          <button type="button" onClick={temaDegistir} className="btn btn-secondary btn-sm">
+            {tema === "dark" ? "☀️ Açık" : "🌙 Koyu"}
+          </button>
           <button onClick={() => setProfilAcik(true)} className="btn btn-secondary btn-sm">
             Profilim
           </button>
@@ -55,9 +107,7 @@ function AnaYonlendirici() {
 
       {userData.role === "danisan" && <ClientDashboard />}
 
-      {userData.role === "uzman" && userData.status === "sinav_bekliyor" && (
-        <ExamPage />
-      )}
+      {userData.role === "uzman" && userData.status === "sinav_bekliyor" && <ExamPage />}
 
       {userData.role === "uzman" && userData.status === "onay_bekliyor" && (
         <div className="card" style={{ maxWidth: "560px", margin: "0 auto" }}>
@@ -83,9 +133,7 @@ function AnaYonlendirici() {
         </div>
       )}
 
-      {userData.role === "uzman" && userData.status === "aktif" && (
-        <ExpertDashboard />
-      )}
+      {userData.role === "uzman" && userData.status === "aktif" && <ExpertDashboard />}
     </div>
   );
 }

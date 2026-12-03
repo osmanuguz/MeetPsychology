@@ -26,6 +26,29 @@
   --radius-lg: 18px;
 }
 
+[data-theme="dark"] {
+  --bg-page: #130f11;
+  --bg-surface: #1d171a;
+  --bg-soft: #261e22;
+  --bg-accent-soft: #331d25;
+  --primary: #b83b5e;
+  --primary-hover: #9d2f4e;
+  --primary-light: #d14d72;
+  --accent-warm: #d4a672;
+  --text-main: #f5eff1;
+  --text-muted: #b5a6ab;
+  --border: #33292e;
+  --border-strong: #473940;
+  --success-bg: #162e21;
+  --success-text: #6ee79e;
+  --danger-bg: #36181e;
+  --danger-text: #ff8a9a;
+  --info-bg: #182436;
+  --info-text: #8ab8ff;
+  --shadow-sm: 0 2px 12px rgba(0, 0, 0, 0.28);
+  --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.42);
+}
+
 * {
   box-sizing: border-box;
 }
@@ -62,7 +85,7 @@ select {
   justify-content: space-between;
   align-items: center;
   gap: 16px;
-  background: rgba(255, 255, 255, 0.9);
+  background: var(--bg-surface);
   backdrop-filter: blur(12px);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
@@ -282,7 +305,7 @@ select {
 }
 
 .btn-secondary {
-  background: #fff;
+  background: var(--bg-surface);
   color: var(--text-main);
   border-color: var(--border-strong);
 }
@@ -294,7 +317,7 @@ select {
 
 .btn-light {
   background: #fff;
-  color: var(--primary);
+  color: #5a1829;
   font-weight: 700;
 }
 
@@ -331,7 +354,7 @@ select {
   padding: 11px 13px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
-  background: #fff;
+  background: var(--bg-surface);
   color: var(--text-main);
   font-size: 14px;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
@@ -382,7 +405,73 @@ table.modern-table tr:last-child td {
 }
 
 table.modern-table tr:hover td {
-  background: #fdfbf9;
+  background: var(--bg-soft);
+}
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+.stat-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 18px 20px;
+  box-shadow: var(--shadow-sm);
+}
+
+.stat-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.stat-value {
+  font-size: 26px;
+  font-weight: 800;
+  color: var(--text-main);
+  letter-spacing: -0.02em;
+}
+
+.stat-sub {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+.hero-card {
+  border-radius: 22px;
+  padding: 44px 36px;
+  background: linear-gradient(128deg, #350b17 0%, #5a1829 55%, #7f2940 100%);
+  color: #ffffff;
+  box-shadow: var(--shadow-md);
+  margin-bottom: 28px;
+}
+
+.feature-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(245px, 1fr));
+  gap: 16px;
+}
+
+.breathing-orb {
+  width: 152px;
+  height: 152px;
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  background: radial-gradient(circle at 30% 30%, var(--primary-light), var(--primary));
+  color: #ffffff;
+  box-shadow: 0 12px 32px rgba(90, 24, 41, 0.28);
+  transition: transform 1s ease-in-out, opacity 0.6s ease;
+  margin: 12px auto;
 }
 
 .status-pill {

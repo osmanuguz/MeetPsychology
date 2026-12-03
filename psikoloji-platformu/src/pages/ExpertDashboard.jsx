@@ -16,6 +16,11 @@ import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import MediaPermissionCheck from "../components/MediaPermissionCheck";
 import SessionRoom from "./SessionRoom";
+import {
+  googleTakvimLinkiOlustur,
+  HAFTA_GUNLERI,
+  VARSAYILAN_CALISMA_GUNLERI,
+} from "../utils/calendar";
 
 const VARSAYILAN_SAATLER = [
   "09:00", "10:00", "11:00", "12:00",
@@ -30,14 +35,20 @@ export default function ExpertDashboard() {
   const [aktifSeans, setAktifSeans] = useState(null);
   const [mesaj, setMesaj] = useState("");
   const [hata, setHata] = useState("");
-  const bilinenRandevularRef = useRef(new Set());
+
+  const oncekiRandevularRef = useRef(new Map());
   const ilkRandevuYuklemesiRef = useRef(true);
 
-  // Müsaitlik Saatleri (Slot Yönetimi)
+  // Müsaitlik Saatleri & Haftalık Çalışma Günleri
   const [musaitSaatler, setMusaitSaatler] = useState(
     Array.isArray(userData?.musaitSaatler) && userData.musaitSaatler.length > 0
       ? userData.musaitSaatler
       : ["10:00", "11:00", "14:00", "15:00", "16:00"]
+  );
+  const [calismaGunleri, setCalismaGunleri] = useState(
+    Array.isArray(userData?.calismaGunleri) && userData.calismaGunleri.length > 0
+      ? userData.calismaGunleri
+      : VARSAYILAN_CALISMA_GUNLERI
   );
   const [ozelSaat, setOzelSaat] = useState("");
   const [slotKaydediliyor, setSlotKaydediliyor] = useState(false);
@@ -49,6 +60,11 @@ export default function ExpertDashboard() {
   const [notYukleniyor, setNotYukleniyor] = useState(false);
   const [notKaydediliyor, setNotKaydediliyor] = useState(false);
 
+  // Danışana Görünür Seans Özeti / Öneri Modalı
+  const [ozetRandevusu, setOzetRandevusu] = useState(null);
+  const [ozetMetni, setOzetMetni] = useState("");
+  const [ozetKaydediliyor, setOzetKaydediliyor] = useState(false);
+
   useEffect(() => {
     const q = query(collection(db, "appointments"), where("uzmanId", "==", user.uid));
     const unsub = onSnapshot(
@@ -58,17 +74,40 @@ export default function ExpertDashboard() {
         liste.sort((a, b) => (b.olusturulmaTarihi || "").localeCompare(a.olusturulmaTarihi || ""));
 
         if (ilkRandevuYuklemesiRef.current) {
-          liste.forEach((r) => bilinenRandevularRef.current.add(r.id));
+          liste.forEach((r) =>
+            oncekiRandevularRef.current.set(r.id, {
+              status: r.status,
+              tarih: r.tarih,
+              saat: r.saat,
+            })
+          );
           ilkRandevuYuklemesiRef.current = false;
         } else {
           liste.forEach((r) => {
-            if (!bilinenRandevularRef.current.has(r.id)) {
-              bilinenRandevularRef.current.add(r.id);
+            const onceki = oncekiRandevularRef.current.get(r.id);
+            if (!onceki) {
               bildirimGoster(
                 `Yeni randevu talebi: ${r.danisanAdi} (${r.tarih} — ${r.saat})`,
                 { tip: "info" }
               );
+            } else {
+              if (onceki.status !== "iptal" && r.status === "iptal" && r.iptalEden === "danisan") {
+                bildirimGoster(
+                  `${r.danisanAdi} randevusunu iptal etti (${r.tarih} — ${r.saat}).`,
+                  { tip: "danger" }
+                );
+              } else if (onceki.tarih !== r.tarih || onceki.saat !== r.saat) {
+                bildirimGoster(
+                  `${r.danisanAdi} randevu saatini değiştirdi: ${r.tarih} — ${r.saat}`,
+                  { tip: "info" }
+                );
+              }
             }
+            oncekiRandevularRef.current.set(r.id, {
+              status: r.status,
+              tarih: r.tarih,
+              saat: r.saat,
+            });
           });
         }
 
@@ -90,6 +129,15 @@ export default function ExpertDashboard() {
     });
   }
 
+  function gunToggle(gunKodu) {
+    setCalismaGunleri((prev) => {
+      if (prev.includes(gunKodu)) {
+        return prev.filter((g) => g !== gunKodu);
+      }
+      return [...prev, gunKodu];
+    });
+  }
+
   function ozelSaatEkle(e) {
     e.preventDefault();
     if (!ozelSaat) return;
@@ -100,19 +148,28 @@ export default function ExpertDashboard() {
   }
 
   async function musaitlikKaydet() {
+    if (calismaGunleri.length === 0) {
+      setHata("En az bir çalışma günü seçmelisiniz.");
+      return;
+    }
+    if (musaitSaatler.length === 0) {
+      setHata("En az bir müsait saat dilimi seçmelisiniz.");
+      return;
+    }
     setSlotKaydediliyor(true);
     setHata("");
     setMesaj("");
     try {
       await updateDoc(doc(db, "users", user.uid), {
         musaitSaatler: [...musaitSaatler].sort(),
+        calismaGunleri,
       });
       if (refreshUserData) {
         await refreshUserData(user.uid);
       }
-      setMesaj("Müsaitlik saatleriniz güncellendi.");
+      setMesaj("Çalışma günleriniz ve müsaitlik saatleriniz güncellendi.");
     } catch (err) {
-      setHata("Müsaitlik saatleri kaydedilemedi: " + err.message);
+      setHata("Takvim ayarları kaydedilemedi: " + err.message);
     } finally {
       setSlotKaydediliyor(false);
     }
@@ -121,7 +178,10 @@ export default function ExpertDashboard() {
   async function randevuDurumGuncelle(id, yeniDurum) {
     setHata("");
     try {
-      await updateDoc(doc(db, "appointments", id), { status: yeniDurum });
+      await updateDoc(doc(db, "appointments", id), {
+        status: yeniDurum,
+        iptalEden: yeniDurum === "iptal" ? "uzman" : "",
+      });
     } catch (err) {
       setHata("Randevu güncellenemedi: " + err.message);
     }
@@ -180,10 +240,30 @@ export default function ExpertDashboard() {
     }
   }
 
+  async function seansOzetiniKaydet(e) {
+    e.preventDefault();
+    if (!ozetRandevusu) return;
+    setOzetKaydediliyor(true);
+    setHata("");
+    try {
+      await updateDoc(doc(db, "appointments", ozetRandevusu.id), {
+        uzmanOzeti: ozetMetni.trim(),
+        uzmanOzetiTarihi: serverTimestamp(),
+      });
+      setMesaj(`${ozetRandevusu.danisanAdi} için seans özeti ve öneriler kaydedildi.`);
+      setOzetRandevusu(null);
+    } catch (err) {
+      setHata("Seans özeti kaydedilemedi: " + err.message);
+    } finally {
+      setOzetKaydediliyor(false);
+    }
+  }
+
   if (aktifSeans) {
+    const guncelSeans = randevular.find((item) => item.id === aktifSeans.id) || aktifSeans;
     return (
       <SessionRoom
-        randevu={aktifSeans}
+        randevu={guncelSeans}
         kapat={() => setAktifSeans(null)}
         onSeansBitti={() => setMesaj("Görüntülü görüşme sonlandırıldı.")}
       />
@@ -196,16 +276,64 @@ export default function ExpertDashboard() {
     iptal: "İptal Edildi",
   };
 
-  // Özel eklenmiş saatleri de görünür kıl
   const tumGorunenSaatler = Array.from(new Set([...VARSAYILAN_SAATLER, ...musaitSaatler])).sort();
 
-  // Seçili danışanın geçmiş randevuları
   const danisanGecmisi = seciliDanisan
     ? randevular.filter((r) => r.danisanId === seciliDanisan.id)
     : [];
 
   return (
     <div>
+      {/* Danışana Görünür Seans Özeti & Ev Ödevi Modalı */}
+      {ozetRandevusu && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            backgroundColor: "rgba(31, 23, 26, 0.65)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 1150,
+            padding: "16px",
+          }}
+        >
+          <div className="card" style={{ maxWidth: "540px", width: "100%" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
+              <div>
+                <h3 className="section-title" style={{ margin: 0, color: "var(--primary)" }}>
+                  Seans Özeti & Öneriler — {ozetRandevusu.danisanAdi}
+                </h3>
+                <p style={{ margin: "3px 0 0", fontSize: "12.5px", color: "var(--text-muted)" }}>
+                  {ozetRandevusu.tarih} — {ozetRandevusu.saat} • Bu metin danışanın kendi panelinde görüntülenir.
+                </p>
+              </div>
+              <button type="button" onClick={() => setOzetRandevusu(null)} className="btn btn-secondary btn-sm">
+                Kapat
+              </button>
+            </div>
+
+            <form onSubmit={seansOzetiniKaydet} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+              <textarea
+                rows={5}
+                className="textarea-field"
+                placeholder="Danışana bırakmak istediğiniz seans özeti, farkındalık notları veya haftalık nefes/günlük egzersiz önerileri..."
+                value={ozetMetni}
+                onChange={(e) => setOzetMetni(e.target.value)}
+              />
+              <div style={{ display: "flex", gap: "8px", justifyContent: "flex-end" }}>
+                <button type="button" onClick={() => setOzetRandevusu(null)} className="btn btn-secondary">
+                  Vazgeç
+                </button>
+                <button type="submit" disabled={ozetKaydediliyor} className="btn btn-primary">
+                  {ozetKaydediliyor ? "Kaydediliyor..." : "Özeti Kaydet ve Paylaş"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* Danışan Kartı ve Özel Not Arşivi Modalı */}
       {seciliDanisan && (
         <div
@@ -237,7 +365,7 @@ export default function ExpertDashboard() {
 
             <div className="card-soft" style={{ marginBottom: "16px" }}>
               <div style={{ fontWeight: 700, fontSize: "13.5px", marginBottom: "8px" }}>
-                Özel Klinik Not Defteri (Kalıcı)
+                Özel Klinik Not Defteri (Kalıcı & Gizli)
               </div>
               {notYukleniyor ? (
                 <p style={{ fontSize: "13px", color: "var(--text-muted)", margin: 0 }}>Yükleniyor...</p>
@@ -278,7 +406,7 @@ export default function ExpertDashboard() {
                     <div
                       key={m.id}
                       style={{
-                        background: "#fff",
+                        background: "var(--bg-surface)",
                         border: "1px solid var(--border)",
                         borderRadius: "8px",
                         padding: "8px 10px",
@@ -308,7 +436,7 @@ export default function ExpertDashboard() {
                         border: "1px solid var(--border)",
                         borderRadius: "10px",
                         padding: "10px 12px",
-                        background: "#fff",
+                        background: "var(--bg-surface)",
                         fontSize: "13px",
                       }}
                     >
@@ -321,6 +449,11 @@ export default function ExpertDashboard() {
                       {g.not && (
                         <div style={{ marginTop: "5px", color: "var(--text-muted)" }}>
                           Danışan Notu: {g.not}
+                        </div>
+                      )}
+                      {g.uzmanOzeti && (
+                        <div style={{ marginTop: "5px", color: "var(--success-text)" }}>
+                          Paylaşılan Özet: {g.uzmanOzeti}
                         </div>
                       )}
                       {g.danisanPuani && (
@@ -352,22 +485,47 @@ export default function ExpertDashboard() {
       {mesaj && <div className="alert-success">{mesaj}</div>}
       {hata && <div className="alert-error">{hata}</div>}
 
-      {/* Müsaitlik Saatleri (Slot Sistemi) */}
+      {/* Çalışma Günleri ve Müsaitlik Saatleri */}
       <section className="card" style={{ marginBottom: "22px" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", flexWrap: "wrap", marginBottom: "10px" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", flexWrap: "wrap", marginBottom: "14px" }}>
           <div>
             <h4 className="section-title" style={{ fontSize: "16px", marginBottom: "3px" }}>
-              Müsaitlik Saatleri (Randevu Slotları)
+              Çalışma Günleri & Müsaitlik Saatleri
             </h4>
             <p style={{ margin: 0, fontSize: "13px", color: "var(--text-muted)" }}>
-              Danışanların seçebileceği günlük randevu saatlerini açıp kapatabilirsiniz.
+              Danışanların randevu alabileceği haftanın günlerini ve saat dilimlerini belirleyin.
             </p>
           </div>
           <button onClick={musaitlikKaydet} disabled={slotKaydediliyor} className="btn btn-primary btn-sm">
-            {slotKaydediliyor ? "Kaydediliyor..." : "Saatleri Kaydet"}
+            {slotKaydediliyor ? "Kaydediliyor..." : "Takvimi Kaydet"}
           </button>
         </div>
 
+        <div style={{ marginBottom: "14px" }}>
+          <div style={{ fontSize: "12.5px", fontWeight: 700, color: "var(--text-muted)", marginBottom: "6px" }}>
+            Çalışma Günleri
+          </div>
+          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+            {HAFTA_GUNLERI.map((gun) => {
+              const acik = calismaGunleri.includes(gun.kod);
+              return (
+                <button
+                  key={gun.kod}
+                  type="button"
+                  onClick={() => gunToggle(gun.kod)}
+                  className={acik ? "btn btn-primary btn-sm" : "btn btn-secondary btn-sm"}
+                  style={{ minWidth: "66px" }}
+                >
+                  {gun.kisa}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div style={{ fontSize: "12.5px", fontWeight: 700, color: "var(--text-muted)", marginBottom: "6px" }}>
+          Randevu Saatleri
+        </div>
         <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "14px" }}>
           {tumGorunenSaatler.map((saat) => {
             const aktif = musaitSaatler.includes(saat);
@@ -439,7 +597,12 @@ export default function ExpertDashboard() {
                         {r.danisanAdi}
                       </button>
                     </td>
-                    <td>{r.tarih} — {r.saat}</td>
+                    <td>
+                      {r.tarih} — {r.saat}
+                      {r.ertelendi && (
+                        <div style={{ fontSize: "11px", color: "var(--text-muted)" }}>(Tarih güncellendi)</div>
+                      )}
+                    </td>
                     <td>{r.not || "-"}</td>
                     <td>
                       {r.danisanPuani ? (
@@ -463,14 +626,35 @@ export default function ExpertDashboard() {
                         >
                           Danışan Kartı
                         </button>
+                        {r.status === "onaylandi" && (
+                          <>
+                            <button onClick={() => setAktifSeans(r)} className="btn btn-primary btn-sm">
+                              Seans Odasına Gir
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setOzetRandevusu(r);
+                                setOzetMetni(r.uzmanOzeti || "");
+                              }}
+                              className="btn btn-secondary btn-sm"
+                            >
+                              {r.uzmanOzeti ? "Özeti Düzenle" : "Seans Özeti"}
+                            </button>
+                            <a
+                              href={googleTakvimLinkiOlustur(r, true)}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="btn btn-secondary btn-sm"
+                              style={{ textDecoration: "none" }}
+                            >
+                              Takvime Ekle
+                            </a>
+                          </>
+                        )}
                         {r.status !== "onaylandi" && (
                           <button onClick={() => randevuDurumGuncelle(r.id, "onaylandi")} className="btn btn-success btn-sm">
                             Onayla
-                          </button>
-                        )}
-                        {r.status === "onaylandi" && (
-                          <button onClick={() => setAktifSeans(r)} className="btn btn-primary btn-sm">
-                            Seans Odasına Gir
                           </button>
                         )}
                         {r.status !== "iptal" && (

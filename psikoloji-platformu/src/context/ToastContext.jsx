@@ -47,9 +47,9 @@ const TIP_STILLERI = {
     baslik: "Güncelleme",
   },
   info: {
-    bg: "#ffffff",
+    bg: "var(--bg-surface)",
     color: "var(--primary)",
-    border: "#d8c2ca",
+    border: "var(--border-strong)",
     baslik: "Yeni Bildirim",
   },
 };

@@ -218,7 +218,7 @@ export default function MoodTracker() {
                   style={{
                     flex: "1 1 82px",
                     minWidth: "78px",
-                    background: "#fff",
+                    background: "var(--bg-surface)",
                     border: "1px solid var(--border)",
                     borderRadius: "10px",
                     padding: "8px 6px",
@@ -249,7 +249,7 @@ export default function MoodTracker() {
                 border: "1px solid var(--border)",
                 borderRadius: "10px",
                 padding: "10px 12px",
-                background: "#fff",
+                background: "var(--bg-surface)",
                 display: "flex",
                 justifyContent: "space-between",
                 alignItems: "center",

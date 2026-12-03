@@ -16,10 +16,33 @@ import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import MediaPermissionCheck from "../components/MediaPermissionCheck";
 import MoodTracker from "../components/MoodTracker";
+import WellnessTools from "../components/WellnessTools";
 import SessionRoom from "./SessionRoom";
 import AiSupportChat from "./AiSupportChat";
+import {
+  googleTakvimLinkiOlustur,
+  HAFTA_GUNLERI,
+  VARSAYILAN_CALISMA_GUNLERI,
+} from "../utils/calendar";
 
 const VARSAYILAN_UZMAN_SAATLERI = ["10:00", "11:00", "14:00", "15:00", "16:00"];
+
+function tarihHaftaGunuBul(tarihStr) {
+  if (!tarihStr) return null;
+  const d = new Date(`${tarihStr}T12:00:00`);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.getDay();
+}
+
+function uzmanGunleriEtiketi(uzman) {
+  const gunKodlari =
+    Array.isArray(uzman?.calismaGunleri) && uzman.calismaGunleri.length > 0
+      ? uzman.calismaGunleri
+      : VARSAYILAN_CALISMA_GUNLERI;
+  return HAFTA_GUNLERI.filter((g) => gunKodlari.includes(g.kod))
+    .map((g) => g.kisa)
+    .join(", ");
+}
 
 export default function ClientDashboard() {
   const { user, userData } = useAuth();
@@ -29,6 +52,7 @@ export default function ClientDashboard() {
   const [seciliUzman, setSeciliUzman] = useState(null);
   const [aktifSeans, setAktifSeans] = useState(null);
   const [aiAcik, setAiAcik] = useState(false);
+
   const randevuDurumlariRef = useRef(new Map());
   const ilkRandevuYuklemesiRef = useRef(true);
 
@@ -52,6 +76,17 @@ export default function ClientDashboard() {
   const [profilUzman, setProfilUzman] = useState(null);
   const [uzmanYorumlari, setUzmanYorumlari] = useState([]);
   const [yorumlarYukleniyor, setYorumlarYukleniyor] = useState(false);
+
+  // Seans özeti görüntüleme modalı
+  const [goruntulenenOzetRandevu, setGoruntulenenOzetRandevu] = useState(null);
+
+  // Randevu tarih/saat değiştirme (erteleme) modalı
+  const [ertelenenRandevu, setErtelenenRandevu] = useState(null);
+  const [yeniTarih, setYeniTarih] = useState("");
+  const [yeniSaat, setYeniSaat] = useState("");
+  const [ertelemeDoluSaatler, setErtelemeDoluSaatler] = useState([]);
+  const [ertelemeKontrolEdiliyor, setErtelemeKontrolEdiliyor] = useState(false);
+  const [ertelemeKaydediliyor, setErtelemeKaydediliyor] = useState(false);
 
   const bugunStr = new Date().toLocaleDateString("sv-SE");
 
@@ -83,25 +118,41 @@ export default function ClientDashboard() {
         liste.sort((a, b) => (b.olusturulmaTarihi || "").localeCompare(a.olusturulmaTarihi || ""));
 
         if (ilkRandevuYuklemesiRef.current) {
-          liste.forEach((r) => randevuDurumlariRef.current.set(r.id, r.status));
+          liste.forEach((r) =>
+            randevuDurumlariRef.current.set(r.id, {
+              status: r.status,
+              uzmanOzeti: r.uzmanOzeti || "",
+            })
+          );
           ilkRandevuYuklemesiRef.current = false;
         } else {
           liste.forEach((r) => {
-            const oncekiDurum = randevuDurumlariRef.current.get(r.id);
-            if (oncekiDurum && oncekiDurum !== r.status) {
-              if (r.status === "onaylandi") {
+            const onceki = randevuDurumlariRef.current.get(r.id);
+            if (onceki) {
+              if (onceki.status !== r.status) {
+                if (r.status === "onaylandi") {
+                  bildirimGoster(
+                    `${r.uzmanAdi} randevunuzu onayladı! (${r.tarih} — ${r.saat})`,
+                    { tip: "success" }
+                  );
+                } else if (r.status === "iptal" && r.iptalEden !== "danisan") {
+                  bildirimGoster(
+                    `${r.uzmanAdi} ile olan randevunuz iptal edildi (${r.tarih} — ${r.saat}).`,
+                    { tip: "danger" }
+                  );
+                }
+              }
+              if ((r.uzmanOzeti || "") && onceki.uzmanOzeti !== r.uzmanOzeti) {
                 bildirimGoster(
-                  `${r.uzmanAdi} randevunuzu onayladı! (${r.tarih} — ${r.saat})`,
-                  { tip: "success" }
-                );
-              } else if (r.status === "iptal") {
-                bildirimGoster(
-                  `${r.uzmanAdi} ile olan randevunuz iptal edildi (${r.tarih} — ${r.saat}).`,
-                  { tip: "danger" }
+                  `${r.uzmanAdi} seans özetinizi ve önerilerini paylaştı.`,
+                  { tip: "info" }
                 );
               }
             }
-            randevuDurumlariRef.current.set(r.id, r.status);
+            randevuDurumlariRef.current.set(r.id, {
+              status: r.status,
+              uzmanOzeti: r.uzmanOzeti || "",
+            });
           });
         }
 
@@ -115,7 +166,7 @@ export default function ClientDashboard() {
     return () => unsub();
   }, [user.uid, bildirimGoster]);
 
-  // Seçili uzman ve tarih için dolu saatleri kontrol et
+  // Yeni randevu formu için dolu saatleri kontrol et
   useEffect(() => {
     async function doluSaatleriGetir() {
       if (!seciliUzman || !tarih) {
@@ -143,6 +194,36 @@ export default function ClientDashboard() {
     }
     doluSaatleriGetir();
   }, [seciliUzman, tarih]);
+
+  // Erteleme modalı için dolu saatleri kontrol et
+  useEffect(() => {
+    async function ertelemeDoluSaatleriGetir() {
+      if (!ertelenenRandevu || !yeniTarih) {
+        setErtelemeDoluSaatler([]);
+        return;
+      }
+      setErtelemeKontrolEdiliyor(true);
+      try {
+        const q = query(
+          collection(db, "appointments"),
+          where("uzmanId", "==", ertelenenRandevu.uzmanId)
+        );
+        const snap = await getDocs(q);
+        const dolu = snap.docs
+          .filter((d) => d.id !== ertelenenRandevu.id)
+          .map((d) => d.data())
+          .filter((r) => r.tarih === yeniTarih && r.status !== "iptal")
+          .map((r) => r.saat);
+        setErtelemeDoluSaatler(dolu);
+        setYeniSaat((prev) => (dolu.includes(prev) ? "" : prev));
+      } catch (err) {
+        setHata("Müsaitlik kontrol edilemedi: " + err.message);
+      } finally {
+        setErtelemeKontrolEdiliyor(false);
+      }
+    }
+    ertelemeDoluSaatleriGetir();
+  }, [ertelenenRandevu, yeniTarih]);
 
   function seansBitisiniYakala(bitenRandevu) {
     setMesaj("Görüşme sonlandırıldı.");
@@ -212,6 +293,63 @@ export default function ClientDashboard() {
     }
   }
 
+  async function danisanRandevuIptalEt(randevu) {
+    setHata("");
+    setMesaj("");
+    try {
+      await updateDoc(doc(db, "appointments", randevu.id), {
+        status: "iptal",
+        iptalEden: "danisan",
+      });
+      setMesaj(`${randevu.uzmanAdi} ile olan randevunuz iptal edildi.`);
+    } catch (err) {
+      setHata("Randevu iptal edilemedi: " + err.message);
+    }
+  }
+
+  async function randevuErtelemeKaydet(e) {
+    e.preventDefault();
+    if (!ertelenenRandevu || !yeniTarih || !yeniSaat) return;
+    setErtelemeKaydediliyor(true);
+    setHata("");
+    setMesaj("");
+
+    try {
+      const q = query(
+        collection(db, "appointments"),
+        where("uzmanId", "==", ertelenenRandevu.uzmanId)
+      );
+      const snap = await getDocs(q);
+      const cakisma = snap.docs
+        .filter((d) => d.id !== ertelenenRandevu.id)
+        .map((d) => d.data())
+        .some((r) => r.tarih === yeniTarih && r.saat === yeniSaat && r.status !== "iptal");
+
+      if (cakisma) {
+        setHata("Seçtiğiniz saat az önce doldu. Lütfen başka bir saat seçin.");
+        setYeniSaat("");
+        return;
+      }
+
+      await updateDoc(doc(db, "appointments", ertelenenRandevu.id), {
+        tarih: yeniTarih,
+        saat: yeniSaat,
+        status: "bekliyor",
+        ertelendi: true,
+        iptalEden: "",
+      });
+
+      setMesaj(`Randevunuz ${yeniTarih} — ${yeniSaat} olarak güncellendi ve uzman onayına gönderildi.`);
+      setErtelenenRandevu(null);
+      setYeniTarih("");
+      setYeniSaat("");
+    } catch (err) {
+      setHata("Randevu tarihi güncellenemedi: " + err.message);
+    } finally {
+      setErtelemeKaydediliyor(false);
+    }
+  }
+
   if (aktifSeans) {
     const guncelSeans = randevular.find((item) => item.id === aktifSeans.id) || aktifSeans;
     return (
@@ -227,18 +365,26 @@ export default function ClientDashboard() {
     return <AiSupportChat kapat={() => setAiAcik(false)} />;
   }
 
+  const seciliUzmanCalismaGunleri =
+    seciliUzman && Array.isArray(seciliUzman.calismaGunleri) && seciliUzman.calismaGunleri.length > 0
+      ? seciliUzman.calismaGunleri
+      : VARSAYILAN_CALISMA_GUNLERI;
+
+  const secilenGunKodu = tarihHaftaGunuBul(tarih);
+  const secilenGunKapali =
+    seciliUzman && secilenGunKodu !== null && !seciliUzmanCalismaGunleri.includes(secilenGunKodu);
+
   async function randevuOlustur(e) {
     e.preventDefault();
     setMesaj("");
     setHata("");
 
-    if (!seciliUzman || !tarih || !saat) {
-      setHata("Lütfen uzman, tarih ve müsait bir saat seçin.");
+    if (!seciliUzman || !tarih || !saat || secilenGunKapali) {
+      setHata("Lütfen uzmanın çalıştığı bir gün ve müsait bir saat seçin.");
       return;
     }
 
     try {
-      // Son çakışma kontrolü
       const q = query(
         collection(db, "appointments"),
         where("uzmanId", "==", seciliUzman.id)
@@ -289,6 +435,22 @@ export default function ClientDashboard() {
       ? seciliUzman.musaitSaatler
       : VARSAYILAN_UZMAN_SAATLERI;
 
+  // Erteleme modalı için uzman bilgisini bul
+  const ertelemeUzmani = ertelenenRandevu
+    ? uzmanlar.find((u) => u.id === ertelenenRandevu.uzmanId)
+    : null;
+  const ertelemeSaatListesi =
+    ertelemeUzmani && Array.isArray(ertelemeUzmani.musaitSaatler) && ertelemeUzmani.musaitSaatler.length > 0
+      ? ertelemeUzmani.musaitSaatler
+      : VARSAYILAN_UZMAN_SAATLERI;
+  const ertelemeCalismaGunleri =
+    ertelemeUzmani && Array.isArray(ertelemeUzmani.calismaGunleri) && ertelemeUzmani.calismaGunleri.length > 0
+      ? ertelemeUzmani.calismaGunleri
+      : VARSAYILAN_CALISMA_GUNLERI;
+  const ertelemeGunKodu = tarihHaftaGunuBul(yeniTarih);
+  const ertelemeGunKapali =
+    ertelenenRandevu && ertelemeGunKodu !== null && !ertelemeCalismaGunleri.includes(ertelemeGunKodu);
+
   const uzmanlikSecenekleri = [
     "Tümü",
     ...Array.from(
@@ -313,6 +475,142 @@ export default function ClientDashboard() {
 
   return (
     <div>
+      {/* Seans Özeti & Uzman Önerileri Modalı */}
+      {goruntulenenOzetRandevu && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            backgroundColor: "rgba(31, 23, 26, 0.65)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 1180,
+            padding: "16px",
+          }}
+        >
+          <div className="card" style={{ maxWidth: "520px", width: "100%" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
+              <div>
+                <h3 className="section-title" style={{ margin: 0, color: "var(--primary)" }}>
+                  Seans Özeti & Öneriler
+                </h3>
+                <p style={{ margin: "3px 0 0", fontSize: "12.5px", color: "var(--text-muted)" }}>
+                  {goruntulenenOzetRandevu.uzmanAdi} • {goruntulenenOzetRandevu.tarih} — {goruntulenenOzetRandevu.saat}
+                </p>
+              </div>
+              <button type="button" onClick={() => setGoruntulenenOzetRandevu(null)} className="btn btn-secondary btn-sm">
+                Kapat
+              </button>
+            </div>
+            <div className="card-soft" style={{ whiteSpace: "pre-wrap", fontSize: "14px", lineHeight: 1.65 }}>
+              {goruntulenenOzetRandevu.uzmanOzeti}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Randevu Tarih/Saat Değiştirme (Erteleme) Modalı */}
+      {ertelenenRandevu && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            backgroundColor: "rgba(31, 23, 26, 0.65)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 1170,
+            padding: "16px",
+          }}
+        >
+          <div className="card" style={{ maxWidth: "500px", width: "100%" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
+              <div>
+                <h3 className="section-title" style={{ margin: 0, color: "var(--primary)" }}>
+                  Randevu Tarih / Saat Değiştir
+                </h3>
+                <p style={{ margin: "3px 0 0", fontSize: "12.5px", color: "var(--text-muted)" }}>
+                  {ertelenenRandevu.uzmanAdi} • Mevcut: {ertelenenRandevu.tarih} — {ertelenenRandevu.saat}
+                </p>
+              </div>
+              <button type="button" onClick={() => setErtelenenRandevu(null)} className="btn btn-secondary btn-sm">
+                Kapat
+              </button>
+            </div>
+
+            <form onSubmit={randevuErtelemeKaydet} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+              <label style={{ fontSize: "13px", fontWeight: 600 }}>
+                Yeni Tarih (Açık günler: {uzmanGunleriEtiketi(ertelemeUzmani)})
+                <input
+                  type="date"
+                  min={bugunStr}
+                  className="input-field"
+                  value={yeniTarih}
+                  onChange={(e) => {
+                    setYeniTarih(e.target.value);
+                    setYeniSaat("");
+                  }}
+                  required
+                  style={{ marginTop: "5px" }}
+                />
+              </label>
+
+              <div>
+                <div style={{ fontSize: "13px", fontWeight: 600, marginBottom: "6px" }}>
+                  Yeni Saat {ertelemeKontrolEdiliyor && <span style={{ fontWeight: 400, color: "var(--text-muted)" }}>(Kontrol ediliyor...)</span>}
+                </div>
+                {!yeniTarih ? (
+                  <p style={{ margin: 0, fontSize: "12.5px", color: "var(--text-muted)" }}>
+                    Müsait saatleri görmek için yeni tarihi seçin.
+                  </p>
+                ) : ertelemeGunKapali ? (
+                  <div className="alert-error" style={{ marginBottom: 0 }}>
+                    Uzman seçtiğiniz günde çalışmamaktadır. Açık günler: <strong>{uzmanGunleriEtiketi(ertelemeUzmani)}</strong>
+                  </div>
+                ) : (
+                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                    {ertelemeSaatListesi.map((slot) => {
+                      const dolu = ertelemeDoluSaatler.includes(slot);
+                      const secili = yeniSaat === slot;
+                      return (
+                        <button
+                          key={slot}
+                          type="button"
+                          disabled={dolu}
+                          onClick={() => setYeniSaat(slot)}
+                          className={secili ? "btn btn-primary btn-sm" : "btn btn-secondary btn-sm"}
+                          style={{
+                            minWidth: "78px",
+                            textDecoration: dolu ? "line-through" : "none",
+                            opacity: dolu ? 0.45 : 1,
+                          }}
+                        >
+                          {slot} {dolu ? "(Dolu)" : ""}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <div style={{ display: "flex", gap: "8px", justifyContent: "flex-end" }}>
+                <button type="button" onClick={() => setErtelenenRandevu(null)} className="btn btn-secondary">
+                  Vazgeç
+                </button>
+                <button
+                  type="submit"
+                  disabled={!yeniTarih || !yeniSaat || ertelemeGunKapali || ertelemeKaydediliyor}
+                  className="btn btn-primary"
+                >
+                  {ertelemeKaydediliyor ? "Güncelleniyor..." : "Yeni Saati Kaydet"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* Uzman Profili ve Yorumlar Modalı */}
       {profilUzman && (
         <div
@@ -334,7 +632,7 @@ export default function ClientDashboard() {
                   {profilUzman.adSoyad}
                 </h3>
                 <p style={{ margin: "4px 0 0", fontSize: "13.5px", color: "var(--text-muted)" }}>
-                  {profilUzman.uzmanlik || "Uzman"}
+                  {profilUzman.uzmanlik || "Uzman"} • Çalışma Günleri: {uzmanGunleriEtiketi(profilUzman)}
                 </p>
               </div>
               <button type="button" onClick={() => setProfilUzman(null)} className="btn btn-secondary btn-sm">
@@ -405,7 +703,7 @@ export default function ClientDashboard() {
                         border: "1px solid var(--border)",
                         borderRadius: "10px",
                         padding: "10px 12px",
-                        background: "#fff",
+                        background: "var(--bg-surface)",
                         fontSize: "13px",
                       }}
                     >
@@ -450,6 +748,7 @@ export default function ClientDashboard() {
           </div>
         </div>
       )}
+
       {/* Görüşme sonu puanlama modalı */}
       {puanlanacakSeans && (
         <div
@@ -531,12 +830,12 @@ export default function ClientDashboard() {
       {hata && <div className="alert-error">{hata}</div>}
 
       <MoodTracker />
+      <WellnessTools />
 
       <div className="section-header" style={{ marginTop: 0 }}>
         <h3 className="section-title">Onaylı Psikologlar ve Uzmanlar</h3>
       </div>
 
-      {/* Arama ve Uzmanlık Alanı Filtreleme */}
       {uzmanlar.length > 0 && (
         <div
           className="card-soft"
@@ -588,7 +887,9 @@ export default function ClientDashboard() {
             <div key={u.id} className="expert-card">
               <div>
                 <h4 className="expert-name">{u.adSoyad}</h4>
-                <p className="expert-spec">{u.uzmanlik || "Uzman"}</p>
+                <p className="expert-spec">
+                  {u.uzmanlik || "Uzman"} • {uzmanGunleriEtiketi(u)}
+                </p>
                 {u.biyografi?.trim() && (
                   <p
                     style={{
@@ -646,9 +947,13 @@ export default function ClientDashboard() {
 
       {seciliUzman && (
         <section className="card" style={{ maxWidth: "520px", marginTop: "24px", borderColor: "var(--primary)" }}>
-          <h4 style={{ margin: "0 0 14px", fontSize: "16px", fontWeight: 700, color: "var(--primary)" }}>
+          <h4 style={{ margin: "0 0 6px", fontSize: "16px", fontWeight: 700, color: "var(--primary)" }}>
             {seciliUzman.adSoyad} — Randevu Talebi
           </h4>
+          <p style={{ margin: "0 0 14px", fontSize: "12.5px", color: "var(--text-muted)" }}>
+            Çalışma Günleri: <strong>{uzmanGunleriEtiketi(seciliUzman)}</strong>
+          </p>
+
           <form onSubmit={randevuOlustur} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
             <label style={{ fontSize: "13px", fontWeight: 600 }}>
               Tarih
@@ -674,6 +979,10 @@ export default function ClientDashboard() {
                 <p style={{ margin: 0, fontSize: "12.5px", color: "var(--text-muted)" }}>
                   Müsait saatleri görmek için önce tarih seçin.
                 </p>
+              ) : secilenGunKapali ? (
+                <div className="alert-error" style={{ marginBottom: 0 }}>
+                  Uzman seçtiğiniz günde hizmet vermemektedir. Açık günler: <strong>{uzmanGunleriEtiketi(seciliUzman)}</strong>
+                </div>
               ) : (
                 <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
                   {uzmanSaatListesi.map((slot) => {
@@ -713,7 +1022,7 @@ export default function ClientDashboard() {
             </label>
 
             <div style={{ display: "flex", gap: "8px", marginTop: "4px" }}>
-              <button type="submit" className="btn btn-primary" disabled={!tarih || !saat}>
+              <button type="submit" className="btn btn-primary" disabled={!tarih || !saat || secilenGunKapali}>
                 Randevuyu Gönder
               </button>
               <button type="button" onClick={() => setSeciliUzman(null)} className="btn btn-secondary">
@@ -742,10 +1051,10 @@ export default function ClientDashboard() {
                 <tr>
                   <th>Uzman</th>
                   <th>Tarih / Saat</th>
-                  <th>Not</th>
+                  <th>Not & Özet</th>
                   <th>Değerlendirme</th>
                   <th>Durum</th>
-                  <th>Seans</th>
+                  <th>İşlemler</th>
                 </tr>
               </thead>
               <tbody>
@@ -753,7 +1062,19 @@ export default function ClientDashboard() {
                   <tr key={r.id}>
                     <td style={{ fontWeight: 700 }}>{r.uzmanAdi}</td>
                     <td>{r.tarih} — {r.saat}</td>
-                    <td>{r.not || "-"}</td>
+                    <td>
+                      <div>{r.not || "-"}</div>
+                      {r.uzmanOzeti && (
+                        <button
+                          type="button"
+                          onClick={() => setGoruntulenenOzetRandevu(r)}
+                          className="btn btn-secondary btn-sm"
+                          style={{ marginTop: "6px", borderColor: "var(--primary)", color: "var(--primary)" }}
+                        >
+                          📄 Uzman Özeti & Öneri
+                        </button>
+                      )}
+                    </td>
                     <td>
                       {r.danisanPuani ? (
                         <span style={{ fontWeight: 700, color: "#9a5b00" }}>
@@ -780,13 +1101,46 @@ export default function ClientDashboard() {
                       </span>
                     </td>
                     <td>
-                      {r.status === "onaylandi" ? (
-                        <button onClick={() => setAktifSeans(r)} className="btn btn-primary btn-sm">
-                          Seans Odasına Gir
-                        </button>
-                      ) : (
-                        <span style={{ fontSize: "12.5px", color: "var(--text-muted)" }}>-</span>
-                      )}
+                      <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                        {r.status === "onaylandi" && (
+                          <>
+                            <button onClick={() => setAktifSeans(r)} className="btn btn-primary btn-sm">
+                              Seans Odasına Gir
+                            </button>
+                            <a
+                              href={googleTakvimLinkiOlustur(r, false)}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="btn btn-secondary btn-sm"
+                              style={{ textDecoration: "none" }}
+                            >
+                              Takvime Ekle
+                            </a>
+                          </>
+                        )}
+                        {r.status !== "iptal" && !r.danisanPuani && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setErtelenenRandevu(r);
+                                setYeniTarih(r.tarih || "");
+                                setYeniSaat("");
+                              }}
+                              className="btn btn-secondary btn-sm"
+                            >
+                              Tarih Değiştir
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => danisanRandevuIptalEt(r)}
+                              className="btn btn-danger btn-sm"
+                            >
+                              İptal Et
+                            </button>
+                          </>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}

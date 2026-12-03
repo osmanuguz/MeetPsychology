@@ -52,6 +52,10 @@ export default function SessionRoom({ randevu, kapat, onSeansBitti }) {
   const [ozelNotDefteri, setOzelNotDefteri] = useState("");
   const [notKaydediliyor, setNotKaydediliyor] = useState(false);
 
+  // Danışana görünür seans özeti / haftalık öneri
+  const [uzmanOzeti, setUzmanOzeti] = useState(randevu.uzmanOzeti || "");
+  const [ozetKaydediliyor, setOzetKaydediliyor] = useState(false);
+
   const [mesajlar, setMesajlar] = useState([]);
   const [yeniMesaj, setYeniMesaj] = useState("");
   const mesajSonuRef = useRef(null);
@@ -390,6 +394,25 @@ export default function SessionRoom({ randevu, kapat, onSeansBitti }) {
     }
   }
 
+  async function danisanOzetiKaydet(e) {
+    e.preventDefault();
+    if (!isUzman) return;
+    setOzetKaydediliyor(true);
+    setHata("");
+    setBilgi("");
+    try {
+      await updateDoc(doc(db, "appointments", randevu.id), {
+        uzmanOzeti: uzmanOzeti.trim(),
+        uzmanOzetiTarihi: serverTimestamp(),
+      });
+      setBilgi("Seans özeti ve öneriler danışanın paneline gönderildi.");
+    } catch (err) {
+      setHata("Seans özeti kaydedilemedi: " + err.message);
+    } finally {
+      setOzetKaydediliyor(false);
+    }
+  }
+
   function kameraDegistir() {
     if (!localStreamRef.current) return;
     localStreamRef.current.getVideoTracks().forEach((t) => {
@@ -597,31 +620,57 @@ export default function SessionRoom({ randevu, kapat, onSeansBitti }) {
             )}
           </div>
 
-          {/* Yalnızca uzman için: danışana yansımayan özel not defteri */}
+          {/* Yalnızca uzman için: danışana yansımayan özel not defteri + danışana görünür seans özeti */}
           {isUzman && (
-            <div className="card-soft" style={{ marginTop: "18px", background: "#21181b", borderColor: "#35262c", color: "#fff" }}>
-              <div style={{ fontWeight: 700, fontSize: "14px", marginBottom: "4px" }}>
-                Özel Not Defteri — {randevu.danisanAdi} (Danışana Yansımaz)
-              </div>
-              <p style={{ margin: "0 0 10px", fontSize: "12.5px", color: "rgba(255,255,255,0.75)" }}>
-                Bu hastaya özel klinik notlarınız kalıcı olarak saklanır, silinmez ve danışana gösterilmez.
-              </p>
-              <form onSubmit={ozelNotKaydet} style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                <textarea
-                  rows={3}
-                  className="textarea-field"
-                  placeholder={`${randevu.danisanAdi} için özel not yazın...`}
-                  value={ozelNotDefteri}
-                  onChange={(e) => setOzelNotDefteri(e.target.value)}
-                  style={{ background: "#171113", color: "#fff", borderColor: "#3d2d33" }}
-                />
-                <div style={{ display: "flex", justifyContent: "flex-end" }}>
-                  <button type="submit" disabled={notKaydediliyor} className="btn btn-light btn-sm">
-                    {notKaydediliyor ? "Kaydediliyor..." : "Özel Notu Kaydet"}
-                  </button>
+            <>
+              <div className="card-soft" style={{ marginTop: "18px", background: "#21181b", borderColor: "#35262c", color: "#fff" }}>
+                <div style={{ fontWeight: 700, fontSize: "14px", marginBottom: "4px" }}>
+                  Özel Not Defteri — {randevu.danisanAdi} (Danışana Yansımaz)
                 </div>
-              </form>
-            </div>
+                <p style={{ margin: "0 0 10px", fontSize: "12.5px", color: "rgba(255,255,255,0.75)" }}>
+                  Bu hastaya özel klinik notlarınız kalıcı olarak saklanır, silinmez ve danışana gösterilmez.
+                </p>
+                <form onSubmit={ozelNotKaydet} style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                  <textarea
+                    rows={3}
+                    className="textarea-field"
+                    placeholder={`${randevu.danisanAdi} için özel not yazın...`}
+                    value={ozelNotDefteri}
+                    onChange={(e) => setOzelNotDefteri(e.target.value)}
+                    style={{ background: "#171113", color: "#fff", borderColor: "#3d2d33" }}
+                  />
+                  <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                    <button type="submit" disabled={notKaydediliyor} className="btn btn-light btn-sm">
+                      {notKaydediliyor ? "Kaydediliyor..." : "Özel Notu Kaydet"}
+                    </button>
+                  </div>
+                </form>
+              </div>
+
+              <div className="card-soft" style={{ marginTop: "12px", background: "#1a231e", borderColor: "#2c4236", color: "#fff" }}>
+                <div style={{ fontWeight: 700, fontSize: "14px", marginBottom: "4px" }}>
+                  Seans Özeti & Haftalık Öneriler (Danışana Görünür)
+                </div>
+                <p style={{ margin: "0 0 10px", fontSize: "12.5px", color: "rgba(255,255,255,0.78)" }}>
+                  Danışanın kendi randevularım ekranından okuyabileceği seans özeti veya ev egzersizi notu.
+                </p>
+                <form onSubmit={danisanOzetiKaydet} style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                  <textarea
+                    rows={3}
+                    className="textarea-field"
+                    placeholder="Örn: Bu hafta günde 2 kez 4-7-8 nefes egzersizi ve duygu günlüğü tutmanız önerilir..."
+                    value={uzmanOzeti}
+                    onChange={(e) => setUzmanOzeti(e.target.value)}
+                    style={{ background: "#121915", color: "#fff", borderColor: "#2f4a3b" }}
+                  />
+                  <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                    <button type="submit" disabled={ozetKaydediliyor} className="btn btn-success btn-sm">
+                      {ozetKaydediliyor ? "Gönderiliyor..." : "Danışanla Paylaş"}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </>
           )}
         </div>
 
@@ -643,7 +692,7 @@ export default function SessionRoom({ randevu, kapat, onSeansBitti }) {
                     key={m.id}
                     style={{
                       alignSelf: benim ? "flex-end" : "flex-start",
-                      background: benim ? "var(--primary)" : "#fff",
+                      background: benim ? "var(--primary)" : "var(--bg-surface)",
                       color: benim ? "#fff" : "var(--text-main)",
                       border: benim ? "none" : "1px solid var(--border)",
                       padding: "9px 13px",
@@ -678,7 +727,7 @@ export default function SessionRoom({ randevu, kapat, onSeansBitti }) {
             <div ref={mesajSonuRef} />
           </div>
 
-          <form onSubmit={mesajGonder} style={{ display: "flex", borderTop: "1px solid var(--border)", padding: "10px", gap: "8px", background: "#fff" }}>
+          <form onSubmit={mesajGonder} style={{ display: "flex", borderTop: "1px solid var(--border)", padding: "10px", gap: "8px", background: "var(--bg-surface)" }}>
             <input
               type="text"
               className="input-field"

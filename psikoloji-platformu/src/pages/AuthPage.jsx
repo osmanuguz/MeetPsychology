@@ -2,10 +2,16 @@ import { useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import KvkkModal from "../components/KvkkModal";
 
-export default function AuthPage() {
+export default function AuthPage({
+  baslangicLogin = true,
+  baslangicRolu = "danisan",
+  onGeriDon,
+  tema,
+  temaDegistir,
+}) {
   const { login, register, loginWithGoogle, resetPassword } = useAuth();
-  const [isLogin, setIsLogin] = useState(true);
-  const [role, setRole] = useState("danisan");
+  const [isLogin, setIsLogin] = useState(baslangicLogin);
+  const [role, setRole] = useState(baslangicRolu);
   const [adSoyad, setAdSoyad] = useState("");
   const [uzmanlik, setUzmanlik] = useState("");
   const [email, setEmail] = useState("");
@@ -80,6 +86,33 @@ export default function AuthPage() {
 
   return (
     <div className="auth-container">
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px", gap: "8px" }}>
+        {onGeriDon ? (
+          <button
+            type="button"
+            onClick={onGeriDon}
+            style={{
+              background: "none",
+              border: "none",
+              color: "var(--text-muted)",
+              fontSize: "12.5px",
+              fontWeight: 600,
+              cursor: "pointer",
+              padding: 0,
+            }}
+          >
+            ← Tanıtım Sayfası
+          </button>
+        ) : (
+          <span />
+        )}
+        {temaDegistir && (
+          <button type="button" onClick={temaDegistir} className="btn btn-secondary btn-sm">
+            {tema === "dark" ? "☀️ Açık" : "🌙 Koyu"}
+          </button>
+        )}
+      </div>
+
       <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "18px" }}>
         <div className="brand-mark">MP</div>
         <div>
