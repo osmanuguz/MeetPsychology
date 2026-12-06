@@ -17,6 +17,7 @@ import { useToast } from "../context/ToastContext";
 import MediaPermissionCheck from "../components/MediaPermissionCheck";
 import MoodTracker from "../components/MoodTracker";
 import WellnessTools from "../components/WellnessTools";
+import WellnessExtraTools from "../components/WellnessExtraTools";
 import JournalAndGuides from "../components/JournalAndGuides";
 import AppointmentQuickChat from "../components/AppointmentQuickChat";
 import ExpertMatcherModal from "../components/ExpertMatcherModal";
@@ -1077,6 +1078,7 @@ export default function ClientDashboard() {
 
       <MoodTracker />
       <WellnessTools />
+      <WellnessExtraTools />
       <JournalAndGuides uzmanlar={uzmanlar} />
 
       <div className="section-header" style={{ marginTop: 0 }}>
