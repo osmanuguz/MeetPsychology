@@ -72,6 +72,18 @@ export default function WellnessExtraTools() {
   const [gratitudeInput, setGratitudeInput] = useState("");
   const [gratitudeLogs, setGratitudeLogs] = useState([]);
 
+  // İyi Oluş Panosu & Günlük Alışkanlık Takip Sistemi (Firestore users/{uid}.wellnessBoard senkron)
+  const todayKey = new Date().toISOString().slice(0, 10);
+  const [habits, setHabits] = useState([
+    "💧 8 Bardak Su İçtim",
+    "🚶 20 dk Yürüyüş / Hareket",
+    "🧘 Nefes veya Meditasyon Yaptım",
+    "📵 Yatmadan 45 dk Ekransız",
+    "📓 Duygu Günlüğümü Yazdım",
+  ]);
+  const [completedByDate, setCompletedByDate] = useState({});
+  const [newHabitInput, setNewHabitInput] = useState("");
+
   useEffect(() => {
     if (!medRunning) return undefined;
     const t = setInterval(() => {
@@ -101,9 +113,50 @@ export default function WellnessExtraTools() {
         if (Array.isArray(d.gratitudeLogs)) {
           setGratitudeLogs(d.gratitudeLogs);
         }
+        if (d.wellnessBoard) {
+          if (Array.isArray(d.wellnessBoard.habits) && d.wellnessBoard.habits.length > 0) {
+            setHabits(d.wellnessBoard.habits);
+          }
+          if (d.wellnessBoard.completedByDate && typeof d.wellnessBoard.completedByDate === "object") {
+            setCompletedByDate(d.wellnessBoard.completedByDate);
+          }
+        }
       })
       .catch(() => {});
   }, [user?.uid]);
+
+  const todayDone = Array.isArray(completedByDate[todayKey]) ? completedByDate[todayKey] : [];
+  const boardPct = Math.round((habits.filter((h) => todayDone.includes(h)).length / Math.max(1, habits.length)) * 100);
+  const streakDays = Math.max(1, Object.values(completedByDate).filter((v) => Array.isArray(v) && v.length > 0).length);
+
+  async function saveBoard(nextHabits, nextByDate) {
+    if (!user?.uid) return;
+    await setDoc(
+      doc(db, "users", user.uid),
+      { wellnessBoard: { habits: nextHabits, completedByDate: nextByDate, updatedAt: new Date().toISOString() } },
+      { merge: true }
+    );
+  }
+
+  function toggleHabit(h) {
+    const nextToday = todayDone.includes(h) ? todayDone.filter((x) => x !== h) : [...todayDone, h];
+    const nextByDate = { ...completedByDate, [todayKey]: nextToday };
+    setCompletedByDate(nextByDate);
+    saveBoard(habits, nextByDate);
+  }
+
+  function addHabit(e) {
+    e.preventDefault();
+    const txt = newHabitInput.trim();
+    if (!txt) return;
+    const label = txt.startsWith("✨") ? txt : `✨ ${txt}`;
+    if (!habits.includes(label)) {
+      const nextHabits = [...habits, label];
+      setHabits(nextHabits);
+      saveBoard(nextHabits, completedByDate);
+    }
+    setNewHabitInput("");
+  }
 
   async function saveSafetyPlan() {
     if (!user?.uid) return;
@@ -131,6 +184,55 @@ export default function WellnessExtraTools() {
 
   return (
     <div style={{ display: "grid", gap: "18px", marginTop: "18px" }}>
+      {/* 0. İYİ OLUŞ PANOSU & GÜNLÜK TAKİP SİSTEMİ */}
+      <div className="card">
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+          <h3 style={{ margin: 0 }}>📋 İyi Oluş Panosu &amp; Günlük Takip (Web &amp; Mobil Senkron)</h3>
+          <span style={{ fontWeight: 800, color: "var(--primary)", fontSize: "13px" }}>
+            🔥 {streakDays} Gün Seri • %{boardPct} Tamamlandı
+          </span>
+        </div>
+        <div style={{ height: "10px", background: "var(--bg-soft)", borderRadius: "99px", overflow: "hidden", margin: "10px 0 12px" }}>
+          <div style={{ width: `${boardPct}%`, height: "100%", background: "var(--primary)", transition: "width 0.25s" }} />
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "8px", marginBottom: "12px" }}>
+          {habits.map((h) => {
+            const done = todayDone.includes(h);
+            return (
+              <label
+                key={h}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "8px",
+                  padding: "9px 11px",
+                  borderRadius: "10px",
+                  background: done ? "var(--bg-accent-soft, #f9eff2)" : "var(--bg-soft)",
+                  border: "1px solid var(--border)",
+                  cursor: "pointer",
+                  fontSize: "13px",
+                  textDecoration: done ? "line-through" : "none",
+                }}
+              >
+                <input type="checkbox" checked={done} onChange={() => toggleHabit(h)} />
+                <span>{h}</span>
+              </label>
+            );
+          })}
+        </div>
+        <form onSubmit={addHabit} style={{ display: "flex", gap: "8px" }}>
+          <input
+            className="input"
+            value={newHabitInput}
+            onChange={(e) => setNewHabitInput(e.target.value)}
+            placeholder="Yeni günlük iyi oluş hedefi ekle (ör: 10 sayfa kitap)..."
+          />
+          <button type="submit" className="btn btn-primary">
+            + Ekle
+          </button>
+        </form>
+      </div>
+
       {/* 1. Rehberli Meditasyon & Öz-Değerlendirme */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(290px, 1fr))", gap: "16px" }}>
         <div className="card">
