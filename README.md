@@ -9,6 +9,8 @@
 ![Zustand](https://img.shields.io/badge/Zustand-5-443E38)
 ![Vitest](https://img.shields.io/badge/Vitest-Tested-6E9F18?logo=vitest&logoColor=white)
 
+> 🌐 **Canlı Site (Vercel):** https://meet-psychology.vercel.app/
+
 **MeetPsychology**, danışanları uzman psikologlarla buluşturan; online randevu, görüntülü görüşme, ruh hali grafiği, şükran günlüğü, güvenlik planı, psikoeğitim rehberleri ve **Web ↔ Flutter Mobil canlı senkronlu İyi Oluş Panosu** sunan kapsamlı bir platformdur.
 
 ## ✨ Öne Çıkan Özellikler
